@@ -353,16 +353,16 @@ struct PanelView: View {
         .padding(.top, 2)
     }
 
-    /// The card's "⋯": open the worktree in its editor, show it in the Finder with its size, and, for a run
-    /// that can be released, remove it.
+    /// The card's "⋯": open the worktree in its editor, show it in the Finder with its size, and remove the
+    /// run: released once finished, abandoned before.
     @ViewBuilder
     private func runMenu(_ line: RunLine) -> some View {
         let editor = model.editors[line.runID]
         let finderTitle = model.showInFinderTitle(runID: line.runID)
-        let releasable = model.releasable.contains(line.runID)
+        let releaseTitle = model.releaseTitle(runID: line.runID)
         // "Read the report" shows the report: the conversation of a finished run is opened from here.
         let opensConversation = line.section == .reportReady
-        if !model.releasing.contains(line.runID), editor != nil || finderTitle != nil || releasable || opensConversation {
+        if !model.releasing.contains(line.runID), editor != nil || finderTitle != nil || releaseTitle != nil || opensConversation {
             Menu {
                 if opensConversation {
                     Button("Open the session", action: closing { model.openConversation(runID: line.runID) })
@@ -376,7 +376,7 @@ struct PanelView: View {
                     Button(finderTitle, action: closing { model.revealWorktree(runID: line.runID) })
                         .accessibilityLabel("\(finderTitle), \(line.name)")
                 }
-                if releasable, let title = model.releaseTitle(runID: line.runID) {
+                if let title = releaseTitle {
                     Divider()
                     Button(action: closing { model.release(runID: line.runID) }) {
                         Label(title, systemImage: model.hasWorktree(runID: line.runID) ? "arrow.triangle.branch" : "xmark.circle")

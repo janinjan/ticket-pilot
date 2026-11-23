@@ -578,9 +578,10 @@ final class AppModel {
         runs.first { $0.id == runID }.flatMap { RunLine.showInFinderTitle($0, bytes: diskUsage[runID]) }
     }
 
-    /// "Remove worktree…", or "Remove from the list…" for a run that never had a worktree.
+    /// "Remove worktree…", or "Remove from the list…" for a run that never had a worktree; "Abandon run…"
+    /// for a run not finished.
     func releaseTitle(runID: String) -> String? {
-        runs.first { $0.id == runID }.map(Releasable.actionTitle(for:))
+        runs.first { $0.id == runID }.map { Releasable.actionTitle(for: $0, finished: releasable.contains(runID)) }
     }
 
     func isTestOnly(runID: String) -> Bool {
@@ -974,13 +975,17 @@ final class AppModel {
     }
 
     func release(runID: String) {
-        guard releasable.contains(runID), !releasing.contains(runID), let run = runs.first(where: { $0.id == runID })
-        else { return }
+        guard !releasing.contains(runID), let run = runs.first(where: { $0.id == runID }) else { return }
+        let abandoning = !releasable.contains(runID)
         let mainBranch = config?.repos.first { $0.name == run.repo }?.mainBranch
         let releaser = Releaser(runner: untimedRunner)
         let checkedOut = run.worktree.flatMap { releaser.checkedOutBranch(worktree: $0) }
+        let uncommitted = abandoning && Releasable.worktreeExists(run)
+            ? run.worktree.map { releaser.uncommittedFileCount(worktree: $0) } ?? 0
+            : 0
         let plan = ReleasePlan.make(
-            run: run, runsDirectory: paths.runsDirectory, mainBranch: mainBranch, checkedOutBranch: checkedOut
+            run: run, runsDirectory: paths.runsDirectory, mainBranch: mainBranch, checkedOutBranch: checkedOut,
+            abandoning: abandoning, uncommittedFiles: uncommitted
         )
         guard Alerts.confirmRelease(run, plan: plan) else { return }
         let freed = Releasable.worktreeExists(run) ? RunLine.sizeLabel(bytes: diskUsage[runID]) : nil

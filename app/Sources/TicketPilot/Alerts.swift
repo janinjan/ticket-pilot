@@ -24,13 +24,13 @@ enum Alerts {
         return alert.runModal() == .alertFirstButtonReturn
     }
 
-    /// Lists what releasing will delete; true when the user chose Delete.
+    /// Lists what releasing will delete; true when the user chose Delete, shown in red when abandoning a run.
     static func confirmRelease(_ run: Run, plan: ReleasePlan) -> Bool {
         let alert = NSAlert()
         alert.messageText = plan.question
         alert.informativeText = "This deletes:\n" + plan.lines.joined(separator: "\n")
             + (plan.outcome.map { "\n\n" + $0 } ?? "")
-        alert.addButton(withTitle: plan.confirmTitle)
+        alert.addButton(withTitle: plan.confirmTitle).hasDestructiveAction = plan.abandoning
         alert.addButton(withTitle: "Cancel")
         NSApp.activate()
         return alert.runModal() == .alertFirstButtonReturn

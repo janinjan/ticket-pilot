@@ -126,6 +126,47 @@ import Testing
         #expect(!f.fileManager.fileExists(atPath: f.runFile.path))
     }
 
+    // MARK: - Abandoning an unfinished run
+
+    /// A run not finished (deleted elsewhere, or given up) can be abandoned: the action and the question say
+    /// so, and the uncommitted changes that go with the worktree are listed.
+    @Test func test_anUnfinishedRunIsAbandonedWithItsUncommittedChanges() throws {
+        let f = try makeFixture()
+        defer { f.cleanUp() }
+        var run = f.run
+        run.status = .waiting
+        try Data("draft".utf8).write(to: f.worktree.appendingPathComponent("draft.txt"))
+        try f.git(["add", "draft.txt"], in: f.worktree)
+        try Data("new".utf8).write(to: f.worktree.appendingPathComponent("new.txt"))
+        let releaser = Releaser(runner: SystemProcessRunner())
+        #expect(releaser.uncommittedFileCount(worktree: f.worktree.path) == 2)
+        #expect(Releasable.actionTitle(for: run, finished: false) == "Abandon run…")
+        let plan = ReleasePlan.make(
+            run: run, runsDirectory: f.runsDirectory, mainBranch: "main", abandoning: true, uncommittedFiles: 2
+        )
+        #expect(plan.question == "Abandon the run of ABC-1 · ios?")
+        #expect(plan.lines == [
+            "Worktree: \(f.worktree.path), with 2 uncommitted files",
+            "Local branch: feature",
+            "Run state: \(f.runFile.path)",
+        ])
+        try releaser.release(plan)
+        #expect(!f.fileManager.fileExists(atPath: f.worktree.path))
+        #expect(try f.branches().isEmpty)
+        #expect(!f.fileManager.fileExists(atPath: f.runFile.path))
+    }
+
+    /// Removing a finished run still keeps a worktree with uncommitted changes: only abandoning drops them.
+    @Test func test_aFinishedRunKeepsAWorktreeWithUncommittedChanges() throws {
+        let f = try makeFixture()
+        defer { f.cleanUp() }
+        try Data("new".utf8).write(to: f.worktree.appendingPathComponent("new.txt"))
+        let plan = ReleasePlan.make(run: f.run, runsDirectory: f.runsDirectory, mainBranch: "main", uncommittedFiles: 1)
+        #expect(throws: ReleaseError.self) { try Releaser(runner: SystemProcessRunner()).release(plan) }
+        #expect(f.fileManager.fileExists(atPath: f.worktree.path))
+        #expect(f.fileManager.fileExists(atPath: f.runFile.path))
+    }
+
     // MARK: - Up for review on Gerrit
 
     /// Runs git for real; answers `ssh` (the Gerrit query) with `gerrit`, and records its arguments.
