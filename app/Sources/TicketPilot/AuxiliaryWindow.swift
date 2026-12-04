@@ -8,7 +8,7 @@ final class AuxiliaryWindow {
 
     func show<Content: View>(title: String, resizable: Bool = false, content: () -> Content) {
         if window == nil {
-            let controller = NSHostingController(rootView: content())
+            let controller = NSHostingController(rootView: content().nightText())
             let window = ClosableWindow(contentViewController: controller)
             window.title = title
             window.styleMask = resizable ? [.titled, .closable, .resizable] : [.titled, .closable]
@@ -27,8 +27,18 @@ final class AuxiliaryWindow {
     }
 }
 
-/// A menu bar app has no File menu, so ⌘W would not reach the window: it is handled here.
+/// A window of the app, on its background. A menu bar app has no File menu, so ⌘W would not reach the
+/// window: it is handled here.
 final class ClosableWindow: NSWindow {
+    override init(
+        contentRect: NSRect, styleMask style: NSWindow.StyleMask, backing: NSWindow.BackingStoreType, defer flag: Bool
+    ) {
+        super.init(contentRect: contentRect, styleMask: style, backing: backing, defer: flag)
+        // The panel's night blue in dark, so that every window of the app matches it.
+        self.backgroundColor = Brand.windowBackground
+        self.titlebarAppearsTransparent = true
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
            event.charactersIgnoringModifiers == "w" {

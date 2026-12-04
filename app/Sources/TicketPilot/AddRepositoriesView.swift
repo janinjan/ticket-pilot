@@ -165,11 +165,11 @@ final class AddRepositoriesWindow {
     /// Replaces the content of the open window, which stays where it is; else opens one in front.
     private func present(_ view: AnyView) {
         if let window, window.isVisible {
-            window.contentViewController = NSHostingController(rootView: view)
+            window.contentViewController = NSHostingController(rootView: view.nightText())
             return
         }
         close()
-        let window = ClosableWindow(contentViewController: NSHostingController(rootView: view))
+        let window = ClosableWindow(contentViewController: NSHostingController(rootView: view.nightText()))
         window.title = "Add repositories"
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
