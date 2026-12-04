@@ -997,7 +997,8 @@ final class AppModel {
             : 0
         let plan = ReleasePlan.make(
             run: run, runsDirectory: paths.runsDirectory, mainBranch: mainBranch, checkedOutBranch: checkedOut,
-            abandoning: abandoning, uncommittedFiles: uncommitted
+            abandoning: abandoning, uncommittedFiles: uncommitted,
+            sessionProcesses: SessionProcesses.find(for: run, runner: untimedRunner)
         )
         guard Alerts.confirmRelease(run, plan: plan) else { return }
         let freed = Releasable.worktreeExists(run) ? RunLine.sizeLabel(bytes: diskUsage[runID]) : nil

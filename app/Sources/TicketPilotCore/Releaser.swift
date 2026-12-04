@@ -19,13 +19,15 @@ public struct ReleasePlan: Equatable, Sendable {
     /// The run is abandoned before its end: its worktree goes even with uncommitted changes, which the
     /// confirmation lists.
     public var abandoning = false
+    /// The processes of the run's Claude Code session still open (`SessionProcesses.find`): ended first.
+    public var sessionProcesses: [Int32] = []
 
     /// `checkedOutBranch` is the branch checked out in the run's worktree (`Releaser.checkedOutBranch`), when
     /// the work went on there after the run. `uncommittedFiles` (`Releaser.uncommittedFileCount`) is named
-    /// next to the worktree when abandoning.
+    /// next to the worktree when abandoning. `sessionProcesses` are the run's session still open, named first.
     public static func make(
         run: Run, runsDirectory: URL, mainBranch: String? = nil, checkedOutBranch: String? = nil,
-        abandoning: Bool = false, uncommittedFiles: Int = 0
+        abandoning: Bool = false, uncommittedFiles: Int = 0, sessionProcesses: [Int32] = []
     ) -> ReleasePlan {
         let runFile = runsDirectory.appendingPathComponent("\(run.id).json")
         var branches: [String] = []
@@ -37,6 +39,9 @@ public struct ReleasePlan: Equatable, Sendable {
         // registration is pruned.
         let present = Releasable.worktreeExists(run)
         var lines: [String] = []
+        if !sessionProcesses.isEmpty {
+            lines.append("Claude Code session, still open: it is closed")
+        }
         if present, let worktree = run.worktree {
             let changes = abandoning && uncommittedFiles > 0
                 ? ", with \(uncommittedFiles) uncommitted file\(uncommittedFiles == 1 ? "" : "s")"
@@ -59,7 +64,8 @@ public struct ReleasePlan: Equatable, Sendable {
             runID: run.id, repoPath: run.repoPath, worktree: run.worktree, branches: branches,
             runFile: runFile, mainBranch: mainBranch, lines: lines, question: question,
             outcome: backToStart ? "The run is forgotten; \(run.key) is listed again with its Start button." : nil,
-            confirmTitle: backToStart ? "Back to Start" : "Delete", abandoning: abandoning
+            confirmTitle: backToStart ? "Back to Start" : "Delete", abandoning: abandoning,
+            sessionProcesses: sessionProcesses
         )
     }
 }
@@ -167,6 +173,8 @@ public struct Releaser: Sendable {
         if let branch = plan.branches.first(where: { isProtected($0, plan: plan) }) {
             throw .protectedBranch(branch: branch)
         }
+        // Before the worktree goes: a session left open could write into it, or start the run again.
+        SessionProcesses.end(plan.sessionProcesses)
         if let worktree = plan.worktree {
             let prune = ["-C", plan.repoPath, "worktree", "prune"]
             let marker = Self.leftoverMarker(of: plan)
