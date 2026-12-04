@@ -17,6 +17,7 @@ DEFAULTS = {
 }
 
 REVIEW_KINDS = ("gerrit", "github")
+JIRA_LINE_CHOICES = ("ask", "always", "never")
 
 
 REPO_STRING_KEYS = (
@@ -169,6 +170,13 @@ def validate(cfg: dict) -> list[str]:
                     problems.append("stuck_minutes: unknown step %r" % step_name)
                 elif isinstance(minutes, bool) or not isinstance(minutes, int) or minutes <= 0:
                     problems.append("stuck_minutes.%s must be a positive integer" % step_name)
+
+    # Workflow settings, edited from the app: absent means the default ("ask", true, true).
+    if "jira_line" in cfg and cfg["jira_line"] not in JIRA_LINE_CHOICES:
+        problems.append("jira_line must be one of %s" % ", ".join('"%s"' % c for c in JIRA_LINE_CHOICES))
+    for key in ("compare_platforms", "test_in_app"):
+        if key in cfg and not isinstance(cfg[key], bool):
+            problems.append("%s must be true or false" % key)
 
     lines = cfg.get("max_commit_lines")
     if isinstance(lines, bool) or not isinstance(lines, int) or lines <= 0:

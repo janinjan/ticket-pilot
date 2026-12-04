@@ -48,11 +48,11 @@ Each of these makes the run a failure, whatever the result:
 
 **The CLI.** When this skill loads you are told its base directory (`…/skills/start`). `<plugin-root>` is the directory two levels above it. Every `tp` call below is written `"<plugin-root>/bin/tp" …`: replace `<plugin-root>` with that absolute path. Do not rely on an environment variable to find it.
 
-**The config.** Read the config file with the Read tool: `$TICKET_PILOT_CONFIG` when set, else `~/.config/ticket-pilot/config.json`. In the steps below, "the repo entry" is the entry of `repos` chosen at start-up. Optional keys, used when present: on the repo entry `setup_command`, `sync_command`, `launch_skill`, `ci_review_prompt` (a path relative to the repo root), `ci_review_command`, `guidelines` (folders or files of team conventions kept outside the repo, `~` allowed); at the top level `sync_command`, `reviewer_agent`, `auditor_agent`, `backend.repos`, `backend.api_docs`, `max_commit_lines`.
+**The config.** Read the config file with the Read tool: `$TICKET_PILOT_CONFIG` when set, else `~/.config/ticket-pilot/config.json`. In the steps below, "the repo entry" is the entry of `repos` chosen at start-up. Optional keys, used when present: on the repo entry `setup_command`, `sync_command`, `launch_skill`, `ci_review_prompt` (a path relative to the repo root), `ci_review_command`, `guidelines` (folders or files of team conventions kept outside the repo, `~` allowed); at the top level `sync_command`, `reviewer_agent`, `auditor_agent`, `backend.repos`, `backend.api_docs`, `max_commit_lines`, and the workflow settings: `jira_line` (`ask`, the default, `always` or `never`), `compare_platforms` and `test_in_app` (both `true` by default). A missing workflow setting is its default.
 
-**Settings worked out.** When the run works out a setting the repo entry does not have yet, note it with its proof, for the end of the report: `setup_command` (the command that set the worktree up in step 2, found in the repo's README, Makefile or build skill), `launch_skill` (the skill that built and launched the app in step 7), `guidelines` (team conventions found outside the repo, used in steps 3 and 5), `backend.repos` and `backend.api_docs` (the backend checkout or API docs read in step 3, at the top level of the config). Never save one during the run: they are offered once, at the end of step 10. `ci_review_command` keeps its own question, in step 9.
+**Settings worked out.** When the run works out a setting the repo entry does not have yet, note it with its proof, for the end of the report: `setup_command` (the command that set the worktree up in step 2, found in the repo's README, Makefile or build skill), `launch_skill` (the skill that built and launched the app in step 9), `guidelines` (team conventions found outside the repo, used in steps 3 and 5), `backend.repos` and `backend.api_docs` (the backend checkout or API docs read in step 3, at the top level of the config). Never save one during the run on your own: they are offered once, at the end of step 8, before the test in the app and the report; `launch_skill`, learned in step 9, is offered at the end of that step. `ci_review_command` keeps its own question, in step 8.
 
-**The user's memory for this repo.** Claude Code loads the user's memory only for the directory the session started in: a session started in the worktree or in another directory does not see the memory of the repo, and a loaded index is not a rule applied. So read it yourself, at start-up and on resume: the folder is `~/.claude/projects/<name>/memory/`, where `<name>` is the main repo root with every non-alphanumeric character replaced by `-` (for example `/home/a.b/dev/app` gives `-home-a-b-dev-app`). Read its `MEMORY.md` and every file it links about code, naming, vocabulary, tests or commits. No such folder → say so once and carry on. Go over these rules again before naming anything (the branch in step 2, every symbol in step 5, every commit subject in step 9) and before splitting the commits: a rule of the memory wins over a default of this skill, for example the order or the grouping of the split.
+**The user's memory for this repo.** Claude Code loads the user's memory only for the directory the session started in: a session started in the worktree or in another directory does not see the memory of the repo, and a loaded index is not a rule applied. So read it yourself, at start-up and on resume: the folder is `~/.claude/projects/<name>/memory/`, where `<name>` is the main repo root with every non-alphanumeric character replaced by `-` (for example `/home/a.b/dev/app` gives `-home-a-b-dev-app`). Read its `MEMORY.md` and every file it links about code, naming, vocabulary, tests or commits. No such folder → say so once and carry on. Go over these rules again before naming anything (the branch in step 2, every symbol in step 5, every commit subject in step 8) and before splitting the commits: a rule of the memory wins over a default of this skill, for example the order or the grouping of the split.
 
 **The worktree.** Bash `cd` outside the session's working directory may not persist between calls. Every command for the worktree is either `cd "<worktree>" && …` in the same call or `git -C "<worktree>" …`. Every file edit uses an absolute path inside the worktree. Never edit the main checkout. Every build, test, setup, generation or `ci_review_command` command in the worktree goes through `"<plugin-root>/bin/tp" run-shell <id> '<command string>'` (the whole command as ONE quoted string): it runs in the worktree, with the run's `env` from the repo entry, inside the user's login interactive shell (`$SHELL -l -i -c`), so the user's version managers and PATH are loaded; Claude's Bash tool alone does not load them (wrong Ruby or Node, failed generation). Its stdin is empty and its exit code is the command's. Plain `git` commands do not need it. `tp run-env <id>` (export lines) remains for the cases where you need the variables yourself.
 
@@ -90,11 +90,12 @@ Run `"<plugin-root>/bin/tp" run-step <id> 1`.
 2. Read **every** Confluence page linked from the ticket, images included, every Figma link, and every linked Slack thread. If a source cannot be read (missing tool, no access, an attachment the tools cannot download), list it as unread; never guess its content, not even from the description. In the message of point 4, ask the user to paste each unread source the user can provide (an attachment, an image, a private page) or to say it can be ignored; until then, the requests it may touch are marked ❓.
 3. Write the **numbered list of requests**: one request per number, each with its source (ticket description, comment, Confluence page, Figma frame…). Record it, in order, one flag per request: `"<plugin-root>/bin/tp" run-set <id> --request "<1. request — source>" --request "<2. …>"`. Record it again whenever the list changes (an answer of the user, a resume).
 4. Present to the user: a short summary, the numbered requests, the target repo, and the ambiguous points.
-5. Ask in the same message, in the user's language, whether to add the line `JIRA: <KEY>` to the commits. The line is never added without a yes.
-6. The test in the app at step 7: check yourself whether you can drive the app, never ask the user and never assume. MCP tools are often loaded only on demand, so look for them by what they do, not by a name: run ToolSearch with `tap screenshot device` and see whether tools that tap and take screenshots on a simulator or emulator come back (for example `mcp__mobile-mcp__…`); when unsure, `claude mcp list` shows the servers and whether they are connected. On an Android repo, `adb version` answering is enough. If you can, do not ask: say in the same message, in one line, that you will test in the app yourself at step 7 and that they need not be there. If you cannot, ask in the same message whether they run the cases with you at step 7 or leave the test to them for later, so the run goes on to the commits without it; recommend leaving it when they said they will not be there.
-7. Record the wait, then wait: `"<plugin-root>/bin/tp" run-wait <id> go "<in the user's language: one-line summary + the question about the JIRA line + the app test line or question of point 6>"`. This go is the only systematic validation of the run. Nothing else starts before it.
-8. On the go, record the answers: `"<plugin-root>/bin/tp" run-set <id> --jira-line yes` or `--jira-line no`, and `--app-test yes` or `--app-test no`: `yes` when you drive the app yourself or they chose to run it with you, `no` when they left it for later or wrote that you skip it; no answer about it: `yes`.
-9. When the user asks at the go only to test the ticket in the app (a non-regression check of what is already merged, "test only"), record `"<plugin-root>/bin/tp" run-set <id> --test-only yes` and follow Test only below.
+5. The line `JIRA: <KEY>` in the commits, by the config's `jira_line`: on `ask`, ask in the same message, in the user's language, whether to add it; on `always` or `never`, no question: the setting applies. The line is never added without a yes or the setting `always`.
+6. The test in the app, asked once the commits are ready (step 9), never at the go. When the config's `test_in_app` is false, no check: the test is left to the user. Otherwise check yourself whether you can drive the app, never ask the user and never assume. MCP tools are often loaded only on demand, so look for them by what they do, not by a name: run ToolSearch with `tap screenshot device` and see whether tools that tap and take screenshots on a simulator or emulator come back (for example `mcp__mobile-mcp__…`); when unsure, `claude mcp list` shows the servers and whether they are connected. On an Android repo, `adb version` answering is enough. The settings line says which: you will drive the test yourself, or you will give them the cases to run; either way it is asked once the commits are ready, and the report comes after it.
+7. The settings line: in the same message, one line that says what this run applies: the JIRA line (added, not added, or the question of point 5), the comparison with the other platforms (`compare_platforms`; not applicable when the config has a single repo) and the test in the app (asked after the commits and driven by you, asked with the cases for them to run, or left to them). An explicit answer at the go changes a setting for this run only, never the config.
+8. Record the wait, then wait: `"<plugin-root>/bin/tp" run-wait <id> go "<in the user's language: one-line summary + the settings line + the question about the JIRA line when jira_line is ask>"`. This go is the only systematic validation of the run. Nothing else starts before it.
+9. On the go, record what applies, the answer to the go first, then the config: `"<plugin-root>/bin/tp" run-set <id> --jira-line yes` or `--jira-line no` (`always` is yes, `never` is no); `--compare-platforms yes` or `--compare-platforms no`; and `--app-test yes` or `--app-test no`, whether step 9 asks for the test: `no` when `test_in_app` is false or they wrote that you skip it, else `yes`.
+10. When the user asks at the go only to test the ticket in the app (a non-regression check of what is already merged, "test only"), record `"<plugin-root>/bin/tp" run-set <id> --test-only yes` and follow Test only below.
 
 ## Step 2 — Prepare
 
@@ -116,7 +117,9 @@ Run `"<plugin-root>/bin/tp" run-step <id> 2`.
 
 Run `"<plugin-root>/bin/tp" run-step <id> 3`.
 
-Launch **six read-only exploration agents in parallel**, in a single message (for example the `Explore` agent type), one per research item below. Give each one: the ticket key and title, the numbered requests, the worktree path, the relevant config entries, the absolute rule (nothing visible to others without an explicit yes: no comment, no vote, no Jira or wiki change, no message, nothing that changes a shared system), the instruction to stay read-only and to return every finding with its proof (`path:line`, link, command), and the language rule: write the report in the user's language (the one decided at the start), so that nothing in English reaches the user.
+Read the run's `compare_platforms` with `"<plugin-root>/bin/tp" run-show <id>`. When it is false, the run does not compare: skip items 1 and 2 (no twin ticket, no code of the other platforms), run item 6 on the ticket's repo only, and keep items 3, 4 and 5.
+
+Launch **one read-only exploration agent per research item kept, in parallel** (six, or four without comparison), in a single message (for example the `Explore` agent type). Give each one: the ticket key and title, the numbered requests, the worktree path, the relevant config entries, the absolute rule (nothing visible to others without an explicit yes: no comment, no vote, no Jira or wiki change, no message, nothing that changes a shared system), the instruction to stay read-only and to return every finding with its proof (`path:line`, link, command), and the language rule: write the report in the user's language (the one decided at the start), so that nothing in English reaches the user.
 
 1. **Twin tickets** on the other platforms: search Jira for the ticket title without its platform prefix (the `match.title_prefixes` of every repo in the config). Read their descriptions: they often differ.
 2. **The other platforms' implementation, where it really is**. The agents run in parallel, so this agent finds the twin tickets itself (same search as item 1), then, depending on each twin's status:
@@ -134,7 +137,7 @@ Launch **six read-only exploration agents in parallel**, in a single message (fo
    - a feature toggle that exists on the main branch but that nothing reads is a strong clue that the work exists elsewhere: look for the branch whose own changes read it.
    A candidate branch is a local branch whose name matches, or whose own commits match by message (`-i --grep`) or by change (`-G`). Exclude the run's own branch (`<slug>`, created in step 2). Unmerged local work is reported as local, not as merged: merged code is only what item 2 reads from `origin/<main_branch>`.
 
-If an agent finds no implementation on a platform, rerun the sync for that repo yourself (its `sync_command`, else `git -C "<repo>" fetch origin`), then search `origin/<main_branch>` again before concluding "not started".
+When comparing, if an agent finds no implementation on a platform, rerun the sync for that repo yourself (its `sync_command`, else `git -C "<repo>" fetch origin`), then search `origin/<main_branch>` again before concluding "not started".
 
 If item 6 finds a candidate branch, record it and ask ONE question, with your recommendation: `"<plugin-root>/bin/tp" run-wait <id> question "<in the user's language: is branch X (repo, last commit date) the reference for this ticket? + recommendation, yes or no and why>"`, then wait for the answer. If yes, that branch is the **primary reference**: compare against it in step 4 and reuse its logic and design rather than re-inventing them.
 
@@ -151,10 +154,10 @@ Show the table to the user before step 5, even when nothing diverges (then say s
    | Aspect | Web | iOS | Android | Back | → target |
    |---|---|---|---|---|---|
 
-   The platform columns are examples: use the platforms that exist for this ticket. When step 3 found a local work-in-progress branch, add a **Local branch** column for it (marked local, not merged); when the user chose it as the reference, it is the primary reference of the table. Every cell carries its proof.
+   The platform columns are examples: use the platforms that exist for this ticket. Without comparison (`compare_platforms` false), the table has only a **Ticket** column (the ticket, its comments and the design) and the **Back** column. When step 3 found a local work-in-progress branch, add a **Local branch** column for it (marked local, not merged); when the user chose it as the reference, it is the primary reference of the table. Every cell carries its proof.
 2. Ask **one question per real divergence** of behaviour, scope or data, with your recommendation, recorded first with `"<plugin-root>/bin/tp" run-wait <id> question "<in the user's language: the divergence + recommendation>"`. Differences imposed by the platform itself do not count.
 3. Only one reference found → follow it, and say so.
-4. No reference at all (the target platform is the first) → **carry on**: build the spec from the ticket, the twins, the backend, the precedents and the design; take the decisions yourself and list them for the report; ask only on a real product ambiguity.
+4. No reference at all (the target platform is the first; not applicable without comparison) → **carry on**: build the spec from the ticket, the twins, the backend, the precedents and the design; take the decisions yourself and list them for the report; ask only on a real product ambiguity.
 5. Reproduce the **behaviour**, not the code structure of the other platforms.
 
 ## Step 5 — Implement
@@ -184,13 +187,73 @@ Run `"<plugin-root>/bin/tp" run-step <id> 6`.
    - existing tests are not renamed, unless the change makes one fall under a naming rule of the repo or of the user's instructions or memory (a suffix for a toggle ON, for example): then that rule wins, and the report says which test was renamed and why.
 5. **Toggle OFF = production**: prove, by reading the diff (`git -C "<worktree>" diff <base>`) and by the tests, that with the toggle OFF no behaviour changes. Quote the lines that prove it.
 
-## Step 7 — Test in the app
+## Step 7 — Review and audit
 
 Run `"<plugin-root>/bin/tp" run-step <id> 7`.
 
-This step is "not applicable" only when the change has no effect visible in the app, and the reason must cite the diff that shows it (for example "only `path:line` of the build scripts changes").
+Make new files visible to the diff first: `git -C "<worktree>" add --intent-to-add <new files>`. The full diff is `git -C "<worktree>" diff <base>`.
 
-When the run's `app_test` is false (the user chose at the go to test later, see `"<plugin-root>/bin/tp" run-show <id>`), the test is left to the user: check the step as "not applicable: left to the user at their request", launch nothing and ask nothing. Still write the test plan of point 6, every result ❓ (not run), and the Coverage list of point 7, so the report hands the user the plan to run; then go on to step 8. The user can still change their mind later and ask you to run it.
+1. **Reviewer** on the full diff: agent type `reviewer_agent` from the config, else `ticket-pilot:reviewer`. Give it:
+   - the diff (paste it, or for a large one the exact read-only command that prints it, and say it is the whole change);
+   - the worktree path;
+   - when the repo entry has `ci_review_prompt`: its absolute path (main repo root + the configured relative path);
+   - when the repo entry has `guidelines`: their absolute paths.
+
+   The reviewer only applies the CI prompt: it is not the CI review itself, which also builds its own context and output. The CI review is replayed in step 8, on each commit, when the repo entry has `ci_review_command`.
+2. Read its answer: line 1 `Score: …`, line 2 the reason. A reason starting with `INPUT MISSING:` is a failure to fix (give the missing input and rerun), never a pass. Every remark, whatever the score, comes as `path:line → problem`; a reason that mentions a remark without listing it is incomplete: ask the reviewer for the lines before going on.
+3. **Auditor**, with a fresh context: agent type `auditor_agent` from the config, else `ticket-pilot:auditor`. Give it ONLY the full diff, the numbered list of requests, the worktree path and, when the repo entry has `guidelines`, their absolute paths. No reasoning, no justification.
+4. Check each finding against the code. Fix what is confirmed, then rebuild and rerun the tests (step 6 checks), and rerun the agent that raised it until it no longer reports it. A finding you reject is listed in the report with the proof that it is wrong.
+
+## Step 8 — Commits
+
+Run `"<plugin-root>/bin/tp" run-step <id> 8`.
+
+**Message format**: the repo's own commit skill or conventions when present (for example a `commit-msg` skill, or the rules of its `CLAUDE.md`), else Conventional Commits `type(scope): description`, with the scope naming the feature.
+
+- In English, subject only, no body unless the repo's convention requires one.
+- The subject names what the commit concretely adds or changes, with the feature's term as the code uses it. Never a generic word standing for the content ("logic", "changes", "update", "misc", "wip").
+- Footer `JIRA: <KEY>` only if `jira_line` is true in the run (`"<plugin-root>/bin/tp" run-show <id>`).
+- **Attribution line allowed**: you may add the `Co-Authored-By` line the environment provides, unless the repo's conventions or the user's instructions forbid it. No other signature.
+
+**Size and splitting**, detailed in `references/commit-splitting.md`:
+
+1. Check `git -C "<worktree>" status --porcelain`: only files of the change, nothing stray.
+2. Stage the whole change and measure it: `cd "<worktree>" && git add -A && "<plugin-root>/bin/tp" commit-size --staged`. It prints `<lines> <class> <ok|over>` against `max_commit_lines` (999 by default; added + removed lines, tests included, generated files and snapshot images excluded).
+3. `ok` → one single commit. Never split under the threshold. `over` → split as the reference describes: toggle creation alone first, then data → domain → presentation → view, accessibility last. A toggle clean-up is always one single commit, whatever its size. Before staging the first commit of a split, unstage everything: `git -C "<worktree>" reset -q`.
+4. Before every commit, measure what is staged with `cd "<worktree>" && "<plugin-root>/bin/tp" commit-size --staged`; only then run `cd "<worktree>" && git commit -m "<subject>"` (add `-m "JIRA: <KEY>"` only when `jira_line` is true).
+
+**One branch per feature**: the ticket's worktree branch holds all its commits. The user decides how and when to send them.
+
+**Every commit is verified, one by one**, oldest first: build, tests, and the reviewer (step 7 inputs) on that commit's diff only (`git -C "<worktree>" show <sha>`). After every checkout, regenerate what git does not track (project files, generated code) with the repo entry's `setup_command`, or the generation step of the repo's build skill, before building: otherwise the build uses the files of another commit.
+
+- Score -1 or -2 → fix it **as a fixup into that commit**, then verify **the whole chain** again: every commit builds and passes its tests. The exact commands are in the reference.
+- **Without `ci_review_command`**, before the first commit is verified, look for the CI review yourself, once per run:
+  - search the repo's CI definitions (for example `.github/workflows/`, `.gitlab-ci.yml`, `Jenkinsfile`, or any other CI configuration directory of the repo) for a job that reviews changes automatically, typically with an AI model, and read it to its end: what it gives the model as context (diff, commit message, previous comments, checklist), the prompt, the output schema, the exact call and its limits (turns, budget), and the step that publishes the result;
+  - a job only **referenced** there (its name, defined in a shared CI configuration outside the repo) → look for its definition: a local checkout of that shared configuration among the user's repos, then the code review tool and the team chat (read-only search for the job name). If you find the repository, ask before cloning it, then clone it read-only next to the user's repos, never inside the worktree. Not found → tell the user where it is referenced (`path:line`) and ask whether they have its definition;
+  - a script of the job that states it also runs locally (its header or documentation says so) → use it as is, with the options that match the CI run, rather than rebuilding the command; still check that it does not publish anything;
+  - none found → carry on with the reviewer only; the report says so;
+  - found → build the command that replays it locally on one commit: the same context, prompt, schema and call, **without the publishing step** and without anything that writes to a shared system. Ask before running it, with `"<plugin-root>/bin/tp" run-wait <id> question "<in the user's language: the CI review job found (path:line of each part), the command that replays it without publishing, its cost per commit, and whether to save it as ci_review_command in the config + recommendation>"`, and wait for the answer;
+  - yes → use it as `ci_review_command` below for this run. Write it into the user's config file only if they said yes to that too; a script it needs goes next to the config file, never into the repo or the worktree;
+  - no → reviewer only, and the report says so.
+- **CI review replay**, when the repo entry has `ci_review_command` (or the user accepted the one found above), after the reviewer on the same commit:
+  - before its first run, read what the command runs (the script and what it calls). If it can post, comment or vote anywhere, do not run it: tell the user and carry on without it;
+  - run it with the commit checked out: `cd "<worktree>" && TP_REV=<sha> TP_BASE=<base> TP_WORKTREE="<worktree>" <ci_review_command>`;
+  - every comment it prints is a finding: check it against the code, fix a confirmed one as a fixup into that commit (then the whole chain again, as below), reject a wrong one with its proof in the report;
+  - a failure of the command (exit code, empty or unreadable output) is never a pass: report it with its output.
+- Score 0 or more, a reason not starting with `INPUT MISSING:`, and no confirmed CI comment left → next commit.
+- A reason starting with `INPUT MISSING:` → fix the input and re-run the reviewer; it is never a pass.
+
+When every commit is verified and settings were worked out (see Settings worked out; `launch_skill` waits for step 9), ask once, before the test in the app: `"<plugin-root>/bin/tp" run-wait <id> question "<in the user's language: save these settings for the next tickets on this repo? + one line per setting, key and value + recommendation>"`, and wait. On a yes, save each one with `"<plugin-root>/bin/tp" config-set --repo <repo-name> <key> "<value>"` (`backend.repos` and `backend.api_docs` without `--repo`), then say what was saved; a setting it refuses (it prints why and writes nothing) is reported with its reason. On a no, save nothing. The report says what was saved.
+
+## Step 9 — Test in the app
+
+Run `"<plugin-root>/bin/tp" run-step <id> 9`.
+
+This step is "not applicable" only when the change has no effect visible in the app, and the reason must cite the diff that shows it (for example "only `path:line` of the build scripts changes"): go on with step 10.
+
+When the run's `app_test` is false (`test_in_app` off, or skipped at the go, see `"<plugin-root>/bin/tp" run-show <id>`), the test is left to the user: launch nothing, ask nothing, and go on with step 10, whose report holds the test plan, every result ❓ (not run). They can still ask for it later (see After the report).
+
+Otherwise, except in test only (the test is the point of the run: no question), ask once, and wait: `"<plugin-root>/bin/tp" run-wait <id> question "<in the user's language: the commits are ready; test in the app now? + who drives it (you, or the cases for them to run) + the cases planned, one line each + recommendation>"`. On a yes, run the points below. On a no, record `"<plugin-root>/bin/tp" run-set <id> --app-test no` and go on with step 10: the report holds the plan, every result ❓ (not run, as they chose).
 
 For the whole step, apply the autonomy rule: find test data yourself by navigating the app you drive (for example an existing ad to edit under "My ads") instead of asking. Once the app runs on a device, simulator or browser that the user launched (or said is ready), never install, reinstall, rebuild or relaunch it there without an explicit yes for that exact action. A short or ambiguous reply ("ok", "done") to a question that offered several actions means ready, not permission to act. When in doubt, ask again in one sentence.
 
@@ -222,63 +285,9 @@ For the whole step, apply the autonomy rule: find test data yourself by navigati
    - network calls, checked yourself: export the captured traffic with the proxy's CLI (a HAR export, for example) and read the requests and responses the cases need; a "Proxy:" check is never left ❓ for want of looking.
    A result stays ❓ (not tested) only for what you cannot drive or reach, with the reason; everything else is run. A behaviour you only read in the code is told as such ("from the code", with `path:line`) and, when the app can be driven, checked in it before you state it as a fact.
 6. Write the **test plan in QA format** and record each result ✅ / ❌ / ❓, following `references/test-plan-format.md`: prerequisites, numbered and titled cases (one per request, one per branch added in the diff, real data, "Proxy:" checks), complementary checks (toggle OFF identical to production, out-of-scope cases unchanged) and open questions. The plan has no code references (no file paths, `path:line`, code names or endpoint paths): it is written in plain functional language, with the case ↔ request link as "(Request N)".
-7. The plan and its results go into the final report, ready to be pasted as is into a Jira comment by the user, with the path of the screenshots folder: the user attaches its files to the comment. The traceability to the code goes in a separate **Coverage** list of the report: one line per case, case title → request number and/or diff branch (`path:line`).
-
-## Step 8 — Review and audit
-
-Run `"<plugin-root>/bin/tp" run-step <id> 8`.
-
-Make new files visible to the diff first: `git -C "<worktree>" add --intent-to-add <new files>`. The full diff is `git -C "<worktree>" diff <base>`.
-
-1. **Reviewer** on the full diff: agent type `reviewer_agent` from the config, else `ticket-pilot:reviewer`. Give it:
-   - the diff (paste it, or for a large one the exact read-only command that prints it, and say it is the whole change);
-   - the worktree path;
-   - when the repo entry has `ci_review_prompt`: its absolute path (main repo root + the configured relative path);
-   - when the repo entry has `guidelines`: their absolute paths.
-
-   The reviewer only applies the CI prompt: it is not the CI review itself, which also builds its own context and output. The CI review is replayed in step 9, on each commit, when the repo entry has `ci_review_command`.
-2. Read its answer: line 1 `Score: …`, line 2 the reason. A reason starting with `INPUT MISSING:` is a failure to fix (give the missing input and rerun), never a pass. Every remark, whatever the score, comes as `path:line → problem`; a reason that mentions a remark without listing it is incomplete: ask the reviewer for the lines before going on.
-3. **Auditor**, with a fresh context: agent type `auditor_agent` from the config, else `ticket-pilot:auditor`. Give it ONLY the full diff, the numbered list of requests, the worktree path and, when the repo entry has `guidelines`, their absolute paths. No reasoning, no justification.
-4. Check each finding against the code. Fix what is confirmed, then rebuild and rerun the tests (step 6 checks), and rerun the agent that raised it until it no longer reports it. A finding you reject is listed in the report with the proof that it is wrong.
-
-## Step 9 — Commits
-
-Run `"<plugin-root>/bin/tp" run-step <id> 9`.
-
-**Message format**: the repo's own commit skill or conventions when present (for example a `commit-msg` skill, or the rules of its `CLAUDE.md`), else Conventional Commits `type(scope): description`, with the scope naming the feature.
-
-- In English, subject only, no body unless the repo's convention requires one.
-- The subject names what the commit concretely adds or changes, with the feature's term as the code uses it. Never a generic word standing for the content ("logic", "changes", "update", "misc", "wip").
-- Footer `JIRA: <KEY>` only if `jira_line` is true in the run (`"<plugin-root>/bin/tp" run-show <id>`).
-- **Attribution line allowed**: you may add the `Co-Authored-By` line the environment provides, unless the repo's conventions or the user's instructions forbid it. No other signature.
-
-**Size and splitting**, detailed in `references/commit-splitting.md`:
-
-1. Check `git -C "<worktree>" status --porcelain`: only files of the change, nothing stray.
-2. Stage the whole change and measure it: `cd "<worktree>" && git add -A && "<plugin-root>/bin/tp" commit-size --staged`. It prints `<lines> <class> <ok|over>` against `max_commit_lines` (999 by default; added + removed lines, tests included, generated files and snapshot images excluded).
-3. `ok` → one single commit. Never split under the threshold. `over` → split as the reference describes: toggle creation alone first, then data → domain → presentation → view, accessibility last. A toggle clean-up is always one single commit, whatever its size. Before staging the first commit of a split, unstage everything: `git -C "<worktree>" reset -q`.
-4. Before every commit, measure what is staged with `cd "<worktree>" && "<plugin-root>/bin/tp" commit-size --staged`; only then run `cd "<worktree>" && git commit -m "<subject>"` (add `-m "JIRA: <KEY>"` only when `jira_line` is true).
-
-**One branch per feature**: the ticket's worktree branch holds all its commits. The user decides how and when to send them.
-
-**Every commit is verified, one by one**, oldest first: build, tests, and the reviewer (step 8 inputs) on that commit's diff only (`git -C "<worktree>" show <sha>`). After every checkout, regenerate what git does not track (project files, generated code) with the repo entry's `setup_command`, or the generation step of the repo's build skill, before building: otherwise the build uses the files of another commit.
-
-- Score -1 or -2 → fix it **as a fixup into that commit**, then verify **the whole chain** again: every commit builds and passes its tests. The exact commands are in the reference.
-- **Without `ci_review_command`**, before the first commit is verified, look for the CI review yourself, once per run:
-  - search the repo's CI definitions (for example `.github/workflows/`, `.gitlab-ci.yml`, `Jenkinsfile`, or any other CI configuration directory of the repo) for a job that reviews changes automatically, typically with an AI model, and read it to its end: what it gives the model as context (diff, commit message, previous comments, checklist), the prompt, the output schema, the exact call and its limits (turns, budget), and the step that publishes the result;
-  - a job only **referenced** there (its name, defined in a shared CI configuration outside the repo) → look for its definition: a local checkout of that shared configuration among the user's repos, then the code review tool and the team chat (read-only search for the job name). If you find the repository, ask before cloning it, then clone it read-only next to the user's repos, never inside the worktree. Not found → tell the user where it is referenced (`path:line`) and ask whether they have its definition;
-  - a script of the job that states it also runs locally (its header or documentation says so) → use it as is, with the options that match the CI run, rather than rebuilding the command; still check that it does not publish anything;
-  - none found → carry on with the reviewer only; the report says so;
-  - found → build the command that replays it locally on one commit: the same context, prompt, schema and call, **without the publishing step** and without anything that writes to a shared system. Ask before running it, with `"<plugin-root>/bin/tp" run-wait <id> question "<in the user's language: the CI review job found (path:line of each part), the command that replays it without publishing, its cost per commit, and whether to save it as ci_review_command in the config + recommendation>"`, and wait for the answer;
-  - yes → use it as `ci_review_command` below for this run. Write it into the user's config file only if they said yes to that too; a script it needs goes next to the config file, never into the repo or the worktree;
-  - no → reviewer only, and the report says so.
-- **CI review replay**, when the repo entry has `ci_review_command` (or the user accepted the one found above), after the reviewer on the same commit:
-  - before its first run, read what the command runs (the script and what it calls). If it can post, comment or vote anywhere, do not run it: tell the user and carry on without it;
-  - run it with the commit checked out: `cd "<worktree>" && TP_REV=<sha> TP_BASE=<base> TP_WORKTREE="<worktree>" <ci_review_command>`;
-  - every comment it prints is a finding: check it against the code, fix a confirmed one as a fixup into that commit (then the whole chain again, as below), reject a wrong one with its proof in the report;
-  - a failure of the command (exit code, empty or unreadable output) is never a pass: report it with its output.
-- Score 0 or more, a reason not starting with `INPUT MISSING:`, and no confirmed CI comment left → next commit.
-- A reason starting with `INPUT MISSING:` → fix the input and re-run the reviewer; it is never a pass.
+7. The plan and its results go into the report of step 10, ready to be pasted as is into a Jira comment by the user, with the path of the screenshots folder: the user attaches its files to the comment. The traceability to the code goes in a separate **Coverage** list of the report: one line per case, case title → request number and/or diff branch (`path:line`).
+8. A case that fails because of the change, on a run with commits, takes the short path, not a new run from step 5. First check whether the branch was sent (`git -C "<worktree>" rev-parse --abbrev-ref @{upstream}` answers, or a review or pull request of the branch is open): if so, ask before rewriting it, with `"<plugin-root>/bin/tp" run-wait <id> question "<in the user's language: the failing case, the fix, and the branch already sent: rewrite its commits? + recommendation>"`. Then fix it as a fixup into the commit it belongs to, verify the whole chain as step 8 does (every commit builds and passes its tests, the reviewer on every rewritten commit), and run the failing case again.
+9. When this step worked out a `launch_skill` the repo entry lacks, ask once whether to save it, as step 8 asks for the others, and save it with `"<plugin-root>/bin/tp" config-set --repo <repo-name> launch_skill "<value>"` only on a yes. Then go on with step 10.
 
 ## Step 10 — Report
 
@@ -287,11 +296,11 @@ Run `"<plugin-root>/bin/tp" run-step <id> 10`.
 Write a short report in the user's language, every point with its proof:
 
 - **requests** handled one by one, each with its source: nothing forgotten from the ticket, Confluence or the design;
-- **alignment** across platforms: the final table of step 4, unmerged pull requests and review changes included;
+- **alignment** across platforms: the final table of step 4, unmerged pull requests and review changes included; without comparison, write "not compared (setting)" and give the table of the ticket and the back;
 - **toggle OFF = production unchanged**, with the proof of step 6;
 - the **split** chosen and why, with the list of the branch's commits (`git -C "<worktree>" log --oneline <base>..HEAD`);
 - **every commit** builds and passes its tests;
-- the **test plan** (format of step 7, no code references) with its results, then the **Coverage** list (case → request / diff branch `path:line`);
+- the **test plan** (format of step 9, no code references) with its results and their screenshots, then the **Coverage** list (case → request / diff branch `path:line`). When step 9 did not run the test (`app_test` false, or a no to its question), write the plan of step 9 point 6 and the Coverage list of point 7 from the diff and the requests, every result ❓ (not run, with the reason): the report always hands over the plan;
 - results: tests, snapshots, reviewer score, auditor findings;
 - the **CI review**: the comments of `ci_review_command` per commit and what became of each. When it was not replayed (no CI review job found, or the user said no), write it plainly: the CI review was not replayed, only the reviewer applied its prompt, so nothing proves the CI bot will have nothing to comment;
 - **decisions taken alone**, open to challenge;
@@ -299,15 +308,13 @@ Write a short report in the user's language, every point with its proof:
 
 Save the report, word for word as shown to the user, command to send the branch included, so the menu bar app can open it once the session has moved on: `"<plugin-root>/bin/tp" run-report <id> <<'REPORT'` … `REPORT`.
 
-When settings were worked out (see Settings worked out), ask once, after the report: `"<plugin-root>/bin/tp" run-wait <id> question "<in the user's language: save these settings for the next tickets on this repo? + one line per setting, key and value + recommendation>"`, and wait. On a yes, save each one with `"<plugin-root>/bin/tp" config-set --repo <repo-name> <key> "<value>"` (`backend.repos` and `backend.api_docs` without `--repo`), then say what was saved; a setting it refuses (it prints why and writes nothing) is reported with its reason. On a no, save nothing.
-
-Then run `"<plugin-root>/bin/tp" run-done <id>`.
-
 End the report, only when there are commits to send, with the command the user runs to send the branch, chosen by the repo entry's `review`, printed for the user only (do not run it):
 
 - `review` is `gerrit` → `cd "<worktree>" && git review` (print it, do not run it);
 - `review` is `github` → `cd "<worktree>" && git push -u origin <branch>` then `gh pr create` (print them, do not run them);
 - no `review` (the app could not tell how the repo is reviewed) → give the branch and the worktree, with no command: the user sends it the way this repo is reviewed.
+
+Then run `"<plugin-root>/bin/tp" run-done <id>`.
 
 ## Test only
 
@@ -315,37 +322,42 @@ A run whose `test_only` is true checks in the app what is already merged: no cod
 
 1. Step 2: sync as usual, then make a worktree detached at the remote main branch, with no branch of its own: `git -C "<repo>" worktree add --detach "<repo-path>-worktrees/<slug>-check" origin/<main_branch>`, and record it with `"<plugin-root>/bin/tp" run-set <id> --worktree "<worktree>"` (no `--branch`). Note the base commit as usual.
 2. Step 3 as far as needed to know what to check: the toggle, the expected behaviour of each request, the cases the other platforms cover.
-3. Steps 4, 5, 6, 8 and 9: start each with `run-step` and check it as "not applicable: test only".
-4. Step 7 in full on that worktree, whatever `app_test` says: the test is the point of the run. Toggle ON for each request and its edge cases, then OFF (production unchanged).
-5. Step 10: the report holds the requests, the test plan with every result and its screenshots, and the Coverage list pointing at the merged code (`path:line` on `origin/<main_branch>`); no split, no commits and no command to send a branch.
+3. Steps 4 to 8: start each with `run-step` and check it as "not applicable: test only".
+4. Step 9 in full on that worktree (`"<plugin-root>/bin/tp" run-step <id> 9`), whatever `app_test` says and without its question: the test is the point of the run. Toggle ON for each request and its edge cases, then OFF (production unchanged). Its point 8 does not apply: a failing case is a regression (see below).
+5. Step 10, last (`"<plugin-root>/bin/tp" run-step <id> 10`): the report holds the requests, the test plan with every result and its screenshots, and the Coverage list pointing at the merged code (`path:line` on `origin/<main_branch>`); no split, no commits and no command to send a branch. When settings were worked out, `launch_skill` included, ask about them once as step 8 says, then run `"<plugin-root>/bin/tp" run-done <id>`.
 6. The worktree goes with "Remove worktree…" in the menu bar app, as for any run.
 
 Switching, in the same run (a run of the same ticket and repo cannot be started twice):
-- **Into test only, at any step**, when the user asks for it after the go: record `--test-only yes`. When this run made a branch that has no commit of its own yet, drop it: `git -C "<worktree>" switch --detach origin/<main_branch>`, `git -C "<repo>" branch -D <branch>`, `"<plugin-root>/bin/tp" run-set <id> --branch ""`. Check the steps left before 7 as "not applicable: test only" and go on with step 7.
-- **A regression found**: report it with its proof and ask whether to fix it. On a yes it is fixed in this same run: record `--test-only no`, make the branch in the worktree (`git -C "<worktree>" switch -c <slug>`), record `--branch <slug>`, and go on from step 4 as a normal run, through steps 5 to 10. On a no, it stays a regression in the report.
+- **Into test only, at any step**, when the user asks for it after the go: record `--test-only yes`. When this run made a branch that has no commit of its own yet, drop it: `git -C "<worktree>" switch --detach origin/<main_branch>`, `git -C "<repo>" branch -D <branch>`, `"<plugin-root>/bin/tp" run-set <id> --branch ""`. Check the steps left up to 8 as "not applicable: test only" and go on with step 9, then step 10.
+- **A regression found**: report it with its proof and ask whether to fix it. On a yes it is fixed in this same run: record `--test-only no`, make the branch in the worktree (`git -C "<worktree>" switch -c <slug>`), record `--branch <slug>`, and go on from step 4 as a normal run, through steps 5 to 10, without running again the test already done: step 9 runs only the case of the regression again, on the fix, and the report keeps the other results. On a no, it stays a regression in the report.
 - **When the user gives up the fix** after that: drop the branch as above (its commits go with it: say so first, with their list, and wait for a yes), record `--test-only yes`, and write the report again as a test-only report.
 
 ## After the report
 
 The user often reacts to the report: a naming, a test result to correct, a line to remove. A remark that only corrects the report (a wording of the test plan, a ❓ the user answers) → fix the report and save it again with `run-report`, nothing else. Every change to the report is saved as the full report, rewritten as one consistent text and sent again with `run-report`: never edit the saved report file in place, and never leave a sentence that a later change contradicts.
 
-More testing in the app after the report (cases the user asks for, another platform) reopens the run first: `"<plugin-root>/bin/tp" run-step <id> 7`, then the cases, then step 10 again (`"<plugin-root>/bin/tp" run-step <id> 10`, the full report saved with `run-report`, then `"<plugin-root>/bin/tp" run-done <id>`: without it the app keeps showing the run as waiting for the user): the new cases join the earlier ones, numbered again in one plan, in a logical order, not appended at the end. A worktree, an emulator or a simulator made for that is named in the report, and removed at the end unless the user wants to keep it. A remark that changes the code or the commits reopens the run; never patch it outside the steps:
+More testing in the app after the report (cases the user asks for, another platform) reopens the run first: `"<plugin-root>/bin/tp" run-step <id> 9`, then the cases, then the full report saved with `run-report`, then `"<plugin-root>/bin/tp" run-done <id>` (without it the app keeps showing the run as waiting for the user): the new cases join the earlier ones, numbered again in one plan, in a logical order, not appended at the end. A worktree, an emulator or a simulator made for that is named in the report, and removed at the end unless the user wants to keep it. A remark that changes the code or the commits reopens the run; never patch it outside the steps:
 
 1. Run `"<plugin-root>/bin/tp" run-step <id> 5`: the run is no longer `done`. Make the change on the branch.
 2. Step 6 again (build, tests, toggle OFF).
-3. Step 7 again only if what the user sees in the app changes; otherwise start it with `run-step` and check it as not applicable, citing the diff.
-4. Step 8 again, **reviewer and auditor** on the new full diff: a rename or a removal can leave dead code or a name that no longer fits.
-5. Step 9 again: each change as a fixup into the commit it belongs to, the whole chain verified, the reviewer on every rewritten commit.
-6. Step 10 again: what changed since the last report, saved with `run-report` as the full updated report, then `"<plugin-root>/bin/tp" run-done <id>`.
+3. Step 7 again, **reviewer and auditor** on the new full diff: a rename or a removal can leave dead code or a name that no longer fits.
+4. Step 8 again: each change as a fixup into the commit it belongs to, the whole chain verified, the reviewer on every rewritten commit.
+5. Step 9 again only if the test in the app already ran and what the user sees in the app changes: the cases the change touches, without asking again.
+6. Step 10 again: what changed since the last report, saved with `run-report` as the full updated report. Then `"<plugin-root>/bin/tp" run-done <id>`.
 
-When the test in the app was left to the user (`app_test` false) and they now ask you to run it: record `"<plugin-root>/bin/tp" run-set <id> --app-test yes`, run step 7 in full (`"<plugin-root>/bin/tp" run-step <id> 7`, the app launched as that step says), on the branch as it is. Replace the ❓ of the test plan with the results, save the full report again with `run-report`, then `"<plugin-root>/bin/tp" run-done <id>`. A case that fails is a remark that changes the code: reopen the run as above, from step 5.
+When the user asks for the test in the app after the report (later in the session, or in a new one, whatever `app_test` says): record `"<plugin-root>/bin/tp" run-set <id> --app-test yes` when it was false, then run step 9 in full without its question (`"<plugin-root>/bin/tp" run-step <id> 9`, the app launched as that step says), on the branch as it is. A case that fails takes the short path of step 9 point 8. Replace the ❓ of the test plan with the results, save the full report again with `run-report`, then `"<plugin-root>/bin/tp" run-done <id>`.
 
 ## Resume
 
-The run state lives in the ticket-pilot state directory (`runs/<id>.json`): current step, worktree, branch, `jira_line`. When the user accepts to resume an unfinished run:
+The run state lives in the ticket-pilot state directory (`runs/<id>.json`): current step, worktree, branch, `jira_line`, `compare_platforms`, `app_test`. The step to resume is the one named `step_name`, at its number in the order of this file (`understand` 1, `prepare` 2, `research` 3, `compare` 4, `implement` 5, `verify` 6, `review` 7, `commits` 8, `app_test` 9, `report` 10): never trust the number `step` alone. A run without `steps_order` was started with an older order, where the test in the app was step 7, before the review:
+
+- stopped at `app_test`: resume at step 7 (Review and audit); the test in the app runs at step 9, after the commits, as for a new run;
+- stopped at `review`, `commits` or `report`: the test in the app already ran; resume at the step of that name, and do not run step 9 again: the report keeps its results.
+
+When the user accepts to resume an unfinished run:
 
 1. Read it with `"<plugin-root>/bin/tp" run-show <id>`. Check that the worktree and branch still exist only if they are recorded (a run stopped at step 1 or 2 may have none yet). If a recorded one is gone, tell the user and stop.
-2. Recreate the checklist when the task tool is available: steps before `step` are done (from `history`), the others are pending.
+2. Recreate the checklist when the task tool is available: the steps before the one you resume are done, the others are pending.
 3. If a worktree is recorded and the run resumes at step 3 or later, recompute `<base>` exactly as in step 2 point 4: `git -C "<worktree>" merge-base HEAD origin/<main_branch>`. Every later step uses this value.
-4. Read the ticket again and rebuild the numbered list of requests (step 1 points 1 to 3), then compare it with the recorded `requests`: keep the recorded numbering for the requests that did not change, so that the test plan and the coverage still match. Ask for the go again only if the ticket changed in a way that changes the requests, or if the run stopped at step 1 before the go; keep the recorded `jira_line`.
-5. Tell the user you resume step `step` from its beginning, then restart it with `run-step` and carry on from there. A pending question of that step is asked again as the step reaches it.
+4. Read the ticket again and rebuild the numbered list of requests (step 1 points 1 to 3), then compare it with the recorded `requests`: keep the recorded numbering for the requests that did not change, so that the test plan and the coverage still match. Ask for the go again only if the ticket changed in a way that changes the requests, or if the run stopped at step 1 before the go; keep the recorded `jira_line`, `compare_platforms` and `app_test`: the config may have changed since the go, the run keeps what it applied.
+5. Tell the user which step you resume (its number in this file's order, and its name), from its beginning, then restart it with `run-step` and carry on from there. A pending question of that step is asked again as the step reaches it.

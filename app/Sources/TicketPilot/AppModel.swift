@@ -20,6 +20,8 @@ final class AppModel {
     /// The runs that can be released: finished, or with their ticket Done in Jira.
     var releasable: Set<String> { Releasable.runIDs(runs: runs, categories: ticketCategories) }
     private(set) var configError: String?
+    /// The workflow settings the config holds, observed by Settings and the steps window: `config` is not.
+    private(set) var workflow = WorkflowSettings()
     /// Why the config can't be used yet, for the setup banner: none, broken, or the example as is.
     private(set) var configProblem: SetupProblem.ConfigProblem?
     private(set) var openAtLoginState = false
@@ -386,6 +388,7 @@ final class AppModel {
     private func loadConfig() {
         do {
             config = try AppConfig.load(from: paths.configFile)
+            workflow = WorkflowSettings(config)
             configError = nil
             configProblem = config?.repos.isEmpty == true ? .noRepos : nil
             repositories = config?.repos ?? []
@@ -403,6 +406,7 @@ final class AppModel {
             updatePresentation()
         } catch {
             config = nil
+            workflow = WorkflowSettings()
             configuredTerminal = nil
             configError = switch error {
             case let .missing(path): "not found at \(path)"
@@ -1166,6 +1170,41 @@ final class AppModel {
         set { setTerminalApp(newValue) }
     }
 
+    /// The workflow settings as the config holds them (their defaults without a config), for the next runs.
+    var jiraLineChoice: JiraLine {
+        get { workflow.jiraLine }
+        set {
+            guard newValue != jiraLineChoice else { return }
+            editWorkflow(failure: "The JIRA line was not changed") { try ConfigEditor.setJiraLine(newValue, in: $0) }
+        }
+    }
+
+    var comparesPlatforms: Bool {
+        get { workflow.comparePlatforms }
+        set { setWorkflowFlag(.comparePlatforms, to: newValue, current: comparesPlatforms) }
+    }
+
+    var testsInApp: Bool {
+        get { workflow.testInApp }
+        set { setWorkflowFlag(.testInApp, to: newValue, current: testsInApp) }
+    }
+
+    private func setWorkflowFlag(_ flag: ConfigEditor.WorkflowFlag, to enabled: Bool, current: Bool) {
+        guard enabled != current else { return }
+        editWorkflow(failure: "The setting was not changed") {
+            try ConfigEditor.setWorkflowFlag(flag, to: enabled, in: $0)
+        }
+    }
+
+    /// Writes a workflow setting, then reads the config again so that what is shown is what the file holds.
+    /// Nothing else depends on these settings: the rest of `loadConfig` (repos, terminal, apps) is not redone.
+    private func editWorkflow(failure: String, _ edit: (Data) throws -> Data) {
+        guard editConfig(failure: failure, edit) else { return }
+        guard let reloaded = try? AppConfig.load(from: paths.configFile) else { return loadConfig() }
+        config = reloaded
+        workflow = WorkflowSettings(reloaded)
+    }
+
     func setPlaysSound(_ enabled: Bool) {
         UserDefaults.standard.set(enabled, forKey: Notifier.soundKey)
         playsSoundState = enabled
@@ -1492,3 +1531,18 @@ private func freeBytesOnHomeVolume() -> Int64? {
     return values?.volumeAvailableCapacityForImportantUsage
 }
 
+/// The workflow settings of the config, their defaults without one.
+struct WorkflowSettings: Equatable {
+    var jiraLine = JiraLine.ask
+    var comparePlatforms = true
+    var testInApp = true
+
+    init() {}
+
+    init(_ config: AppConfig?) {
+        guard let config else { return }
+        jiraLine = config.jiraLine
+        comparePlatforms = config.comparePlatforms
+        testInApp = config.testInApp
+    }
+}

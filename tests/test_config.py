@@ -220,6 +220,27 @@ class OptionalKeyTests(unittest.TestCase):
             self.assertTrue(any(p.startswith("stuck_minutes") for p in problems), (value, problems))
         self.assertEqual(self.problems_for({"repos": [], "stuck_minutes": {"implement": 200}}), [])
 
+    def test_workflow_settings_accept_their_values(self):
+        self.assertEqual(self.problems_for({"repos": []}), [])
+        for line in ("ask", "always", "never"):
+            data = {"repos": [], "jira_line": line, "compare_platforms": False, "test_in_app": True}
+            self.assertEqual(self.problems_for(data), [], line)
+
+    def test_jira_line_must_be_ask_always_or_never(self):
+        for value in ("maybe", "Always", True, 1):
+            problems = self.problems_for({"repos": [], "jira_line": value})
+            self.assertIn('jira_line must be one of "ask", "always", "never"', problems, value)
+
+    def test_workflow_checkboxes_must_be_booleans(self):
+        for key in ("compare_platforms", "test_in_app"):
+            for value in ("no", 1, 0, None):
+                problems = self.problems_for({"repos": [], key: value})
+                self.assertIn("%s must be true or false" % key, problems, (key, value))
+
+    def test_workflow_settings_are_not_saved_by_the_skill(self):
+        for key in ("jira_line", "compare_platforms", "test_in_app"):
+            self.assertNotIn(key, config.SETTABLE_TOP_KEYS)
+
     def test_ci_review_prompt_must_exist_under_repo(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = minimal_repo("ios", tmp)
@@ -263,6 +284,9 @@ class OptionalKeyTests(unittest.TestCase):
             repo_keys.update(repo)
         for key in self.REPO_STRING_KEYS:
             self.assertIn(key, repo_keys)
+        self.assertEqual(data["jira_line"], "ask")
+        self.assertIs(data["compare_platforms"], True)
+        self.assertIs(data["test_in_app"], True)
 
 
 class CliTests(unittest.TestCase):

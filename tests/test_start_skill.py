@@ -94,17 +94,17 @@ class StartSkillTests(unittest.TestCase):
                         )
 
     def test_co_authored_by_is_allowed_unless_forbidden(self):
-        section = step_sections(skill())[9]
+        section = step_sections(skill())[8]
         self.assertIn("you may add the `Co-Authored-By` line", section)
         self.assertIn("unless the repo's conventions or the user's instructions forbid it", section)
         self.assertNotIn("never add co-authored-by", skill().lower())
 
     def test_commit_size_used_before_commit(self):
-        section = step_sections(skill())[9]
+        section = step_sections(skill())[8]
         size = section.find("commit-size --staged")
         commit = section.find("git commit")
-        self.assertNotEqual(size, -1, "step 9 must measure staged changes")
-        self.assertNotEqual(commit, -1, "step 9 must show the commit command")
+        self.assertNotEqual(size, -1, "step 8 must measure staged changes")
+        self.assertNotEqual(commit, -1, "step 8 must show the commit command")
         self.assertLess(size, commit)
 
     def test_the_app_test_can_be_left_to_the_user(self):
@@ -116,11 +116,58 @@ class StartSkillTests(unittest.TestCase):
         self.assertIn("never ask the user", go)
         self.assertIn("ToolSearch", go)
         self.assertIn("by what they do, not by a name", go)
-        app_test = step_sections(text)[7]
+        app_test = step_sections(text)[9]
         self.assertIn("`app_test` is false", app_test)
         self.assertIn("left to the user", app_test)
         after = text[text.index("## After the report"):text.index("## Resume")]
         self.assertIn("--app-test yes", after)
+
+    def test_the_test_in_the_app_comes_between_the_commits_and_the_report(self):
+        text = skill()
+        sections = step_sections(text)
+        self.assertTrue(sections[8].startswith("## Step 8 — Commits"))
+        self.assertTrue(sections[9].startswith("## Step 9 — Test in the app"))
+        self.assertTrue(sections[10].startswith("## Step 10 — Report"))
+        self.assertRegex(sections[10], r'tp"? run-done <id>')
+        self.assertNotRegex(sections[9], r'tp"? run-done <id>')
+        # In test only, the test runs before the report too, whatever the setting.
+        test_only = text[text.index("## Test only"):text.index("## After the report")]
+        self.assertLess(test_only.index('tp" run-step <id> 9'), test_only.index('tp" run-step <id> 10'))
+        self.assertIn("whatever `app_test` says", test_only)
+        self.assertIn("without running again the test already done", test_only)
+
+    def test_the_test_is_asked_once_the_commits_are_ready(self):
+        text = skill()
+        app_test = step_sections(text)[9]
+        # One question, recorded, and the report waits for the answer.
+        self.assertRegex(app_test, r'tp"? run-wait <id> question "<in the user\'s language: the commits are ready; test in the app now\?')
+        self.assertIn("except in test only", app_test)
+        self.assertIn("--app-test no` and go on with step 10", app_test)
+        self.assertIn("go on with step 10", app_test[:app_test.index("For the whole step")])
+        report = step_sections(text)[10]
+        self.assertNotIn("run-wait", report)
+        self.assertIn("a no to its question", report)
+        # Nothing is offered after the report any more.
+        self.assertNotIn("test_offer", text)
+        self.assertNotIn("--test-offer", text)
+
+    def test_a_late_test_fixes_with_a_fixup(self):
+        app_test = step_sections(skill())[9]
+        self.assertIn("short path", app_test)
+        self.assertIn("rev-parse --abbrev-ref @{upstream}", app_test)
+        self.assertLess(app_test.index("@{upstream}"), app_test.index("as a fixup into the commit"))
+        self.assertIn("verify the whole chain as step 8 does", app_test)
+        self.assertIn("run the failing case again", app_test)
+        after = skill()[skill().index("## After the report"):skill().index("## Resume")]
+        self.assertIn("short path of step 9 point 8", after)
+
+    def test_resume_goes_by_the_step_name(self):
+        text = skill()
+        resume = text[text.index("## Resume"):]
+        self.assertIn("`step_name`", resume)
+        self.assertIn("never trust the number `step` alone", resume)
+        self.assertIn("without `steps_order`", resume)
+        self.assertIn("do not run step 9 again", resume)
 
     def test_a_merged_ticket_can_be_tested_in_the_app_only(self):
         text = skill()
@@ -161,15 +208,53 @@ class StartSkillTests(unittest.TestCase):
     def test_jira_line_only_when_validated(self):
         text = skill()
         self.assertIn("--jira-line", text)
-        self.assertIn("JIRA: <KEY>", step_sections(text)[9])
+        self.assertIn("JIRA: <KEY>", step_sections(text)[8])
+
+    def test_the_go_follows_the_workflow_settings(self):
+        text = skill()
+        for key in ("`jira_line`", "`compare_platforms`", "`test_in_app`"):
+            self.assertIn(key, text[text.index("**The config.**"):text.index("**Settings worked out.**")])
+        go = step_sections(text)[1]
+        # The JIRA question is asked only on ask; always and never apply without a question.
+        self.assertIn("on `ask`, ask in the same message", go)
+        self.assertIn("on `always` or `never`, no question", go)
+        self.assertIn("without a yes or the setting `always`", go)
+        self.assertIn("When the config's `test_in_app` is false, no check", go)
+        # The test is asked once the commits are ready, never at the go.
+        self.assertIn("asked once the commits are ready (step 9), never at the go", go)
+        self.assertNotIn("whether they run the cases with you", go)
+        # One line says what the run applies, and the go can change it for this run only.
+        self.assertIn("The settings line", go)
+        self.assertRegex(go, r'tp"? run-wait <id> go "<in the user\'s language: one-line summary \+ the settings line')
+        self.assertIn("for this run only, never the config", go)
+        self.assertIn("--compare-platforms yes", go)
+
+    def test_research_without_comparison_keeps_the_ticket_repo(self):
+        text = skill()
+        research = step_sections(text)[3]
+        self.assertIn('tp" run-show <id>', research)
+        self.assertIn("skip items 1 and 2", research)
+        self.assertIn("run item 6 on the ticket's repo only", research)
+        self.assertIn("keep items 3, 4 and 5", research)
+        self.assertIn("only a **Ticket** column", step_sections(text)[4])
+        self.assertIn("not applicable without comparison", step_sections(text)[4])
+        self.assertIn('"not compared (setting)"', step_sections(text)[10])
+        resume = text[text.index("## Resume"):]
+        self.assertIn("`compare_platforms` and `app_test`", resume)
 
     def test_worked_out_settings_are_saved_only_on_a_yes_at_the_end(self):
         text = skill()
         self.assertIn("**Settings worked out.**", text)
-        report = step_sections(text)[10]
-        self.assertIn('bin/tp" config-set', report)
-        self.assertIn("run-wait <id> question", report)
-        self.assertLess(report.index('bin/tp" config-set'), report.index("run-done"))
+        # Asked once the commits are verified, before the test in the app and the report.
+        commits = step_sections(text)[8]
+        self.assertIn('bin/tp" config-set', commits)
+        self.assertIn("save these settings for the next tickets", commits)
+        self.assertIn("before the test in the app", commits)
+        self.assertNotIn("save these settings", step_sections(text)[10])
+        # Only launch_skill, learned by the test, is offered in step 9.
+        app_test = step_sections(text)[9]
+        self.assertIn('config-set --repo <repo-name> launch_skill', app_test)
+        self.assertLess(app_test.index("launch_skill \""), app_test.rindex("go on with step 10"))
         self.assertIn("Never save one during the run", text)
 
     def test_run_is_done_at_the_end(self):
@@ -184,12 +269,12 @@ class StartSkillTests(unittest.TestCase):
 
     def test_references_are_used_at_their_steps(self):
         sections = step_sections(skill())
-        self.assertIn("references/test-plan-format.md", sections[7])
-        self.assertIn("references/commit-splitting.md", sections[9])
+        self.assertIn("references/test-plan-format.md", sections[9])
+        self.assertIn("references/commit-splitting.md", sections[8])
 
     def test_reviewer_input_missing_is_not_a_pass(self):
         texts = {
-            "step 9": step_sections(skill())[9],
+            "step 8": step_sections(skill())[8],
             "commit-splitting": read(os.path.join(SKILL_DIR, "references/commit-splitting.md")),
         }
         for name, text in texts.items():
@@ -198,10 +283,10 @@ class StartSkillTests(unittest.TestCase):
                 self.assertIn("re-run the reviewer", text)
 
     def test_split_unstages_before_first_commit(self):
-        section = step_sections(skill())[9]
+        section = step_sections(skill())[8]
         measure = section.find("git add -A")
         unstage = section.find('git -C "<worktree>" reset -q')
-        self.assertNotEqual(unstage, -1, "step 9 must unstage before splitting")
+        self.assertNotEqual(unstage, -1, "step 8 must unstage before splitting")
         self.assertLess(measure, unstage)
         reference = read(os.path.join(SKILL_DIR, "references/commit-splitting.md"))
         self.assertIn('git -C "<worktree>" reset -q', reference)
@@ -281,7 +366,7 @@ class StartSkillTests(unittest.TestCase):
         self.assertIn("Local branch", step_sections(skill())[4])
 
     def test_app_test_never_touches_a_user_launched_app(self):
-        section = step_sections(skill())[7].lower()
+        section = step_sections(skill())[9].lower()
         whole_step = section[:section.index("\n1. ")]
         self.assertIn("never install, reinstall, rebuild or relaunch", whole_step)
         self.assertIn("means ready, not permission", whole_step)
@@ -289,7 +374,7 @@ class StartSkillTests(unittest.TestCase):
         self.assertIn("never edit generated or shipped config files", section)
 
     def test_app_test_uses_the_platform_commands_without_a_launch_skill(self):
-        section = step_sections(skill())[7]
+        section = step_sections(skill())[9]
         for command in ("./gradlew", "adb", "emulator -avd", "xcrun simctl install", "xcrun simctl launch"):
             self.assertIn(command, section)
         # Driving needs a device server on iOS: simctl cannot tap.
@@ -297,13 +382,13 @@ class StartSkillTests(unittest.TestCase):
         self.assertIn("never ask the user to grant system permissions", section)
 
     def test_toggles_are_set_at_launch_when_the_app_reads_them(self):
-        section = step_sections(skill())[7]
+        section = step_sections(skill())[9]
         self.assertIn("SIMCTL_CHILD_", section)
         self.assertIn(".xcscheme", section)
         self.assertIn("relaunch with the toggle OFF", section)
 
     def test_app_test_accepts_consent_screens_and_keeps_its_simulator(self):
-        section = step_sections(skill())[7]
+        section = step_sections(skill())[9]
         self.assertIn("cookie or consent screen", section)
         self.assertIn("unless the ticket is about it", section)
         self.assertIn("reinstall over it, keeping its data", section)
@@ -312,14 +397,14 @@ class StartSkillTests(unittest.TestCase):
         self.assertIn('bin/tp" run-shots <id>', section)
 
     def test_app_test_runs_the_shipped_app_built_from_the_worktree(self):
-        section = step_sections(skill())[7]
+        section = step_sections(skill())[9]
         self.assertIn("never a module's demo app", section)
         self.assertIn("never production", section)
         self.assertIn("never ask for a password", section)
         self.assertIn("built from the worktree", section)
 
     def test_app_test_checks_the_network_itself_and_covers_neighbours(self):
-        section = step_sections(skill())[7]
+        section = step_sections(skill())[9]
         self.assertIn("export the captured traffic", section)
         self.assertIn("never ask the user what a rule does", section)
         self.assertIn("neighbouring toggles", section)
@@ -327,14 +412,14 @@ class StartSkillTests(unittest.TestCase):
         self.assertIn("only for what you cannot drive", section)
 
     def test_app_test_rebuilds_cleanly_and_taps_elements(self):
-        section = step_sections(skill())[7]
+        section = step_sections(skill())[9]
         self.assertIn("reset what the repo injects or caches", section)
         self.assertIn("tap the element itself", section)
         self.assertIn("never coordinates from an older screenshot", section)
         self.assertIn('"from the code"', section)
 
     def test_app_test_checks_the_proxy_rules(self):
-        section = step_sections(skill())[7]
+        section = step_sections(skill())[9]
         self.assertIn("proxy's active rules", section)
         self.assertRegex(section, r'tp"? run-wait <id> question "<in the user\'s language: [^"]*disabl')
         self.assertIn("Never leave a rule you enabled active", section)
@@ -348,9 +433,9 @@ class StartSkillTests(unittest.TestCase):
         for needle in ("the app you drive", "My ads", "run-shell", "genuinely cannot obtain", "what you already tried"):
             self.assertIn(needle, text)
         sections = step_sections(text)
-        for number in (2, 6, 7):
+        for number in (2, 6, 9):
             self.assertIn("autonomy rule", sections[number])
-        self.assertIn("never ask the user to confirm that no rule is active", sections[7])
+        self.assertIn("never ask the user to confirm that no rule is active", sections[9])
 
     def test_user_language_and_register_everywhere(self):
         text = skill()
@@ -423,24 +508,24 @@ class StartSkillTests(unittest.TestCase):
         after = text[text.index("## After the report"):text.index("## Resume")]
         more = after[after.index("More testing in the app"):]
         more = more[:more.index("\n")]
-        self.assertLess(more.index('tp" run-step <id> 7'), more.index('tp" run-step <id> 10'))
-        self.assertLess(more.index('tp" run-step <id> 10'), more.index('tp" run-done <id>'))
+        self.assertLess(more.index('tp" run-step <id> 9'), more.index("run-report"))
+        self.assertLess(more.index("run-report"), more.index('tp" run-done <id>'))
 
     def test_each_commit_regenerates_untracked_files(self):
-        self.assertIn("regenerate what git does not track", step_sections(skill())[9])
+        self.assertIn("regenerate what git does not track", step_sections(skill())[8])
         reference = read(os.path.join(SKILL_DIR, "references/commit-splitting.md"))
         self.assertIn("regenerate what git does not track", reference)
         self.assertIn("""--exec '"<plugin-root>/bin/tp" run-shell <id> "<setup> && """, reference)
 
     def test_app_test_never_builds_its_own_driving_tool(self):
-        section = step_sections(skill())[7]
+        section = step_sections(skill())[9]
         self.assertIn("never write your own tooling to drive the app", section)
         self.assertIn("system permissions", section)
 
     def test_ci_review_is_replayed_on_each_commit(self):
         sections = step_sections(skill())
-        self.assertIn("it is not the CI review itself", sections[8])
-        step_nine = sections[9]
+        self.assertIn("it is not the CI review itself", sections[7])
+        step_nine = sections[8]
         self.assertIn('TP_REV=<sha> TP_BASE=<base> TP_WORKTREE="<worktree>" <ci_review_command>', step_nine)
         self.assertIn("If it can post, comment or vote anywhere, do not run it", step_nine)
         self.assertIn("never a pass", step_nine)
@@ -449,7 +534,7 @@ class StartSkillTests(unittest.TestCase):
         self.assertIn("replay the CI review on that commit", reference)
 
     def test_ci_review_job_is_found_when_not_configured(self):
-        step_nine = step_sections(skill())[9]
+        step_nine = step_sections(skill())[8]
         self.assertIn("**Without `ci_review_command`**", step_nine)
         self.assertIn("without the publishing step", step_nine)
         self.assertRegex(step_nine, r'tp"? run-wait <id> question "<in the user\'s language: the CI review job found')
@@ -466,7 +551,7 @@ class StartSkillTests(unittest.TestCase):
         self.assertIn("a rule of the memory wins over a default of this skill", head)
 
     def test_commit_subject_is_never_generic(self):
-        section = step_sections(skill())[9]
+        section = step_sections(skill())[8]
         self.assertIn("Never a generic word", section)
 
     def test_unread_sources_are_asked_not_guessed(self):
@@ -476,8 +561,8 @@ class StartSkillTests(unittest.TestCase):
 
     def test_report_has_a_coverage_list(self):
         text = skill()
-        self.assertIn("Coverage", step_sections(text)[7])
         self.assertIn("Coverage", step_sections(text)[10])
+        self.assertIn("Coverage", step_sections(text)[9])
 
     def test_worktree_commands_go_through_run_shell(self):
         text = skill()

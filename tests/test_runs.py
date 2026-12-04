@@ -46,6 +46,8 @@ class RunsTests(RunsTestCase):
         self.assertEqual(run["id"], "ABC-1--app")
         self.assertEqual(run["step"], 1)
         self.assertEqual(run["step_name"], "understand")
+        # Marks the order of the steps: a run without it was started with the older order.
+        self.assertEqual(run["steps_order"], 2)
         self.assertEqual(run["status"], "running")
         self.assertIsNone(run["session"])
         self.assertIsNone(run["session_id"])
@@ -146,6 +148,8 @@ class RunsTests(RunsTestCase):
         self.assertEqual(len(runs.STEP_NAMES), 10)
         self.assertEqual(runs.STEP_NAMES[0], "understand")
         self.assertEqual(runs.STEP_NAMES[-1], "report")
+        self.assertEqual(runs.STEP_NAMES.index("review"), 6)
+        self.assertEqual(runs.STEP_NAMES.index("app_test"), 8)
 
     def test_key_pattern_is_shared_with_hooks(self):
         from ticket_pilot import hooks
@@ -204,7 +208,7 @@ class RunsCliTests(RunsTestCase):
         run = runs.load("ABC-1--app")
         self.assertEqual(run["branch"], "b")
         self.assertIs(run["jira_line"], False)
-        # Whether the app is tested in step 7: asked at the go, kept for a resume.
+        # Whether the app is tested in step 9: set at the go, kept for a resume.
         self.assertIsNone(run["app_test"])
         self.assertEqual(self.run_cli("run-set", "ABC-1--app", "--app-test", "no")[0], 0)
         self.assertIs(runs.load("ABC-1--app")["app_test"], False)
@@ -212,8 +216,19 @@ class RunsCliTests(RunsTestCase):
         self.assertIs(runs.load("ABC-1--app")["test_only"], False)
         self.assertEqual(self.run_cli("run-set", "ABC-1--app", "--test-only", "yes")[0], 0)
         self.assertIs(runs.load("ABC-1--app")["test_only"], True)
+        self.assertIsNone(runs.load("ABC-1--app")["compare_platforms"])
+        self.assertEqual(self.run_cli("run-set", "ABC-1--app", "--compare-platforms", "no")[0], 0)
+        self.assertIs(runs.load("ABC-1--app")["compare_platforms"], False)
+        self.assertEqual(self.run_cli("run-set", "ABC-1--app", "--compare-platforms", "yes")[0], 0)
+        self.assertIs(runs.load("ABC-1--app")["compare_platforms"], True)
         self.assertEqual(self.run_cli("run-done", "ABC-1--app")[0], 0)
         self.assertEqual(runs.load("ABC-1--app")["status"], "done")
+
+    def test_run_set_without_an_option_names_them(self):
+        self.run_cli("run-start", "ABC-1", "app", "/tmp/app")
+        code, _, err = self.run_cli("run-set", "ABC-1--app")
+        self.assertNotEqual(code, 0)
+        self.assertIn("--compare-platforms", err)
 
     def test_cli_run_report_saves_stdin(self):
         self.run_cli("run-start", "ABC-1", "app", "/tmp/app")

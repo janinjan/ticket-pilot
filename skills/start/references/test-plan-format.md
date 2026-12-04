@@ -1,4 +1,4 @@
-# Test plan format (step 7)
+# Test plan format (step 9)
 
 The test plan uses a QA format: it can be pasted as is into a Jira comment by the user. Write it in the user's language. Write the cases yourself, from the requests, the diff, the backend and the code.
 

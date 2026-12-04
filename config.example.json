@@ -58,5 +58,8 @@
   "generated_globs": [],
   "snapshot_globs": ["**/__Snapshots__/**"],
   "permission_mode": "default",
+  "jira_line": "ask",
+  "compare_platforms": true,
+  "test_in_app": true,
   "stuck_minutes": {"implement": 120}
 }

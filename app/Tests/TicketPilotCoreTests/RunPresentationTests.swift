@@ -8,7 +8,7 @@ import Testing
     static func run(
         id: String = "ABC-1--ios",
         status: Run.Status = .running,
-        stepName: String = "verify",
+        stepName: String? = nil,
         step: Int = 6,
         startedMinutesAgo: Int? = 12,
         waitingMinutesAgo: Int? = nil
@@ -19,9 +19,11 @@ import Testing
         let waiting = waitingMinutesAgo.map {
             Run.Waiting(kind: "question", text: "?", since: now.addingTimeInterval(-Double($0) * 60))
         }
+        // By default, the name of step `step` in the current order ("verify" for 6).
+        let name = stepName ?? (RunLine.stepNames.indices.contains(step - 1) ? RunLine.stepNames[step - 1] : "mystery")
         return Run(
             id: id, key: "ABC-1", repo: "ios", repoPath: "/r", worktree: nil, branch: nil, sessionID: nil,
-            session: nil, step: step, stepName: stepName, status: status, waiting: waiting,
+            session: nil, step: step, stepName: name, status: status, waiting: waiting,
             history: history, updatedAt: now
         )
     }
@@ -62,8 +64,8 @@ import Testing
         // Each dot's tooltip, by step number, in the plugin's order.
         #expect((1...10).map(RunLine.stepPhrase) == [
             "Understanding the ticket", "Preparing the workspace", "Researching the other platforms",
-            "Comparing and deciding", "Coding", "Verifying (build, tests)", "Testing in the app",
-            "Reviewing the code", "Creating the commits", "Writing the report",
+            "Comparing and deciding", "Coding", "Verifying (build, tests)", "Reviewing the code",
+            "Creating the commits", "Testing in the app", "Writing the report",
         ])
         #expect(RunLine.stepPhrase(11) == "Step 11")
     }
@@ -94,6 +96,32 @@ import Testing
         // "Maybe stuck" is a tag of its own, not part of the text.
         #expect(stuck.detail == "Step 5 of 10 · Coding · 2 h 01")
         #expect(stuck.isStuck)
+    }
+
+    /// A run started with the older order (the test in the app at step 7) keeps its old number: the step
+    /// shown is the one of its name in the current order.
+    @Test func test_anOlderRunShowsTheStepOfItsName() {
+        let review = RunLine.make(Self.run(stepName: "review", step: 8), now: Self.now, stuckMinutes: [:])
+        #expect(review.detail == "Step 7 of 10 · Reviewing the code · 12 min")
+        #expect(review.filledSteps == 7)
+        let appTest = RunLine.make(Self.run(stepName: "app_test", step: 7), now: Self.now, stuckMinutes: [:])
+        #expect(appTest.filledSteps == 9)
+    }
+
+    /// The app's order is the plugin's: `STEP_NAMES` in `ticket_pilot/runs.py`.
+    @Test func test_stepNamesMatchThePlugin() throws {
+        let source = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .appendingPathComponent("../../../ticket_pilot/runs.py")
+            .standardizedFileURL
+        let text = try String(contentsOf: source, encoding: .utf8)
+        let start = try #require(text.range(of: "STEP_NAMES = ["))
+        let end = try #require(text.range(of: "]", range: start.upperBound..<text.endIndex))
+        let names = text[start.upperBound..<end.lowerBound]
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "\"")) }
+            .filter { !$0.isEmpty }
+        #expect(names == RunLine.stepNames)
     }
 
     @Test func test_needsYouLineSaysWhatTheRunWaitsFor() {

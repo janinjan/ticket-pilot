@@ -22,19 +22,31 @@ public enum ConfigEditor {
     /// the end of the top-level object; with duplicate keys, the last one (the one readers use) is set and
     /// the others are removed. A byte order mark is dropped.
     public static func setTerminalApp(_ name: String?, in data: Data) throws(ConfigEditError) -> Data {
-        guard (try? JSONSerialization.jsonObject(with: data)) != nil else { throw .invalidJSON }
-        var parser = Parser(bytes: Array(data))
-        let root: Value
-        do {
-            root = try parser.document()
-        } catch {
-            throw .invalidJSON
-        }
-        guard case var .object(members) = root else { throw .notAnObject }
-        let key = "\"terminal_app\""
-        if let name {
-            guard let encoded = try? encoder.encode(name) else { throw .invalidName }
-            set(key, to: .scalar(String(decoding: encoded, as: UTF8.self)), in: &members)
+        try setKey("terminal_app", to: name.map { name throws(ConfigEditError) in try string(name) }, in: data)
+    }
+
+    /// A workflow checkbox of the config, true by default.
+    public enum WorkflowFlag: String, Sendable {
+        case comparePlatforms = "compare_platforms"
+        case testInApp = "test_in_app"
+    }
+
+    /// Sets `flag`; true, its default, removes the key. Same rules as `setTerminalApp`.
+    public static func setWorkflowFlag(_ flag: WorkflowFlag, to enabled: Bool, in data: Data) throws(ConfigEditError) -> Data {
+        try setKey(flag.rawValue, to: enabled ? nil : .scalar("false"), in: data)
+    }
+
+    /// Sets `jira_line`; `.ask`, its default, removes the key. Same rules as `setTerminalApp`.
+    public static func setJiraLine(_ choice: JiraLine, in data: Data) throws(ConfigEditError) -> Data {
+        try setKey("jira_line", to: choice == .ask ? nil : try string(choice.rawValue), in: data)
+    }
+
+    /// Sets the top-level `name` to `value`, or removes it when `value` is nil.
+    private static func setKey(_ name: String, to value: Value?, in data: Data) throws(ConfigEditError) -> Data {
+        var members = try topLevel(of: data)
+        let key = "\"\(name)\""
+        if let value {
+            set(key, to: value, in: &members)
         } else {
             members.removeAll { $0.key == key }
         }
