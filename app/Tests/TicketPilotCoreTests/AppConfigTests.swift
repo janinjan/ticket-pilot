@@ -24,6 +24,30 @@ struct AppConfigTests {
         #expect(config.gitClient == "GitHub Desktop")
         #expect(config.repos[0].editor == "Xcode")
         #expect(config.repos[1].editor == nil)
+        #expect(config.jiraLine == .ask)
+        #expect(config.comparePlatforms)
+        #expect(config.testInApp)
+    }
+
+    @Test func test_workflowSettingsAreRead() throws {
+        let config = try AppConfig.load(from: writeTemp("""
+        {"jira": {"site": "https://example.atlassian.net"}, "repos": [],
+         "jira_line": "never", "compare_platforms": false, "test_in_app": false}
+        """))
+        #expect(config.jiraLine == .never)
+        #expect(!config.comparePlatforms)
+        #expect(!config.testInApp)
+    }
+
+    /// `tp config-check` reports a mistyped value; the app reads the default instead of failing.
+    @Test func test_aMistypedWorkflowSettingReadsAsItsDefault() throws {
+        let config = try AppConfig.load(from: writeTemp("""
+        {"jira": {"site": "https://example.atlassian.net"}, "repos": [],
+         "jira_line": "maybe", "compare_platforms": "no", "test_in_app": 0}
+        """))
+        #expect(config.jiraLine == .ask)
+        #expect(config.comparePlatforms)
+        #expect(config.testInApp)
     }
 
     /// Only the site is read: an older config's email and keychain_service are ignored.
@@ -53,6 +77,9 @@ struct AppConfigTests {
         #expect(config.permissionMode == nil)
         #expect(config.stuckMinutes == [:])
         #expect(config.repos[0].match.labels == [])
+        #expect(config.jiraLine == .ask)
+        #expect(config.comparePlatforms)
+        #expect(config.testInApp)
 
         let overridden = try AppConfig.load(from: writeTemp("""
         {"jira": {"site": "https://example.atlassian.net", "email": "a@example.com",

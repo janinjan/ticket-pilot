@@ -170,6 +170,8 @@ def cmd_run_set(args: argparse.Namespace) -> int:
         fields["app_test"] = args.app_test == "yes"
     if args.test_only is not None:
         fields["test_only"] = args.test_only == "yes"
+    if args.compare_platforms is not None:
+        fields["compare_platforms"] = args.compare_platforms == "yes"
     if args.request is not None:
         fields["requests"] = args.request
     if args.title is not None:
@@ -179,7 +181,7 @@ def cmd_run_set(args: argparse.Namespace) -> int:
             return _fail("invalid language: %r (expected %s, for example fr or en-GB)" % (args.language, runs.LANGUAGE_PATTERN))
         fields["language"] = args.language
     if not fields:
-        return _fail("run-set needs at least one of --worktree, --branch, --jira-line, --app-test, --test-only, --request, --title, --language")
+        return _fail("run-set needs at least one of --worktree, --branch, --jira-line, --app-test, --test-only, --compare-platforms, --request, --title, --language")
     return _with_run(args, lambda: runs.update(args.run_id, **fields))
 
 
@@ -287,8 +289,12 @@ def build_parser() -> argparse.ArgumentParser:
     update.add_argument("--worktree")
     update.add_argument("--branch")
     update.add_argument("--jira-line", choices=["yes", "no"])
-    update.add_argument("--app-test", choices=["yes", "no"], help="test in the app at step 7, or leave it to the user")
+    update.add_argument("--app-test", choices=["yes", "no"], help="test in the app at step 9, or leave it to the user")
     update.add_argument("--test-only", choices=["yes", "no"], help="only test in the app what is already merged")
+    update.add_argument(
+        "--compare-platforms", choices=["yes", "no"],
+        help="look at the twin tickets and the code of the other platforms, or only at the ticket's repo",
+    )
     update.add_argument(
         "--request", action="append",
         help="one numbered request, in order; repeat it for each one (replaces the stored list)",

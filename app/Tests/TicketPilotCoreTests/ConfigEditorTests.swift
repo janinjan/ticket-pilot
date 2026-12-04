@@ -106,6 +106,42 @@ import Testing
         #expect(throws: ConfigEditError.notAnObject) { try Self.edit("Warp", in: "[1, 2]") }
     }
 
+    // MARK: - Workflow settings
+
+    @Test func test_aWorkflowFlagIsSetInPlaceAndEveryOtherKeyKept() throws {
+        let text = #"{"a": 1, "compare_platforms": true, "ratio": 1.50}"#
+        let output = Self.string(try ConfigEditor.setWorkflowFlag(.comparePlatforms, to: false, in: Data(text.utf8)))
+        #expect(output == "{\n  \"a\": 1,\n  \"compare_platforms\": false,\n  \"ratio\": 1.50\n}\n")
+    }
+
+    @Test func test_aWorkflowFlagGoesAtTheEndWhenMissing() throws {
+        let output = Self.string(try ConfigEditor.setWorkflowFlag(.testInApp, to: false, in: Data(#"{"a": 1}"#.utf8)))
+        #expect(output == "{\n  \"a\": 1,\n  \"test_in_app\": false\n}\n")
+    }
+
+    @Test func test_aWorkflowFlagBackToItsDefaultRemovesTheKey() throws {
+        let text = #"{"test_in_app": false, "a": 1, "test_in_app": false}"#
+        let output = Self.string(try ConfigEditor.setWorkflowFlag(.testInApp, to: true, in: Data(text.utf8)))
+        #expect(output == "{\n  \"a\": 1\n}\n")
+    }
+
+    @Test func test_theJiraLineIsWrittenAndAskRemovesIt() throws {
+        let text = #"{"jira_line": "never", "b": 2, "jira_line": "ask"}"#
+        let always = Self.string(try ConfigEditor.setJiraLine(.always, in: Data(text.utf8)))
+        #expect(always == "{\n  \"b\": 2,\n  \"jira_line\": \"always\"\n}\n")
+        let ask = Self.string(try ConfigEditor.setJiraLine(.ask, in: Data(always.utf8)))
+        #expect(ask == "{\n  \"b\": 2\n}\n")
+    }
+
+    @Test func test_workflowSettingsRefuseWhatIsNotAJSONObject() {
+        #expect(throws: ConfigEditError.invalidJSON) {
+            try ConfigEditor.setJiraLine(.never, in: Data("{\"a\": ".utf8))
+        }
+        #expect(throws: ConfigEditError.notAnObject) {
+            try ConfigEditor.setWorkflowFlag(.comparePlatforms, to: false, in: Data("[1]".utf8))
+        }
+    }
+
     // MARK: - Guided setup
 
     static func string(_ data: Data) -> String { String(decoding: data, as: UTF8.self) }

@@ -16,9 +16,9 @@ STEP_NAMES = [
     "compare",
     "implement",
     "verify",
-    "app_test",
     "review",
     "commits",
+    "app_test",
     "report",
 ]
 
@@ -103,12 +103,17 @@ def start(key: str, repo: str, repo_path: str) -> dict:
         "session": None,
         "step": 1,
         "step_name": STEP_NAMES[0],
+        # The order of STEP_NAMES this run was started with; an older run, without it, had the test in
+        # the app at step 7, before the review.
+        "steps_order": 2,
         "status": "running",
         "waiting": None,
         "language": None,
         "jira_line": None,
-        # Whether step 7 tests in the app (true) or leaves it to the user (false); asked at the go.
+        # Whether step 9 tests in the app (true) or leaves it to the user (false); set at the go.
         "app_test": None,
+        # Whether step 3 looks at the other platforms (true) or only at the ticket's repo; set at the go.
+        "compare_platforms": None,
         # True for a run that only tests in the app what is already merged: no branch, no commit.
         "test_only": False,
         "requests": [],
@@ -161,7 +166,7 @@ def report_path(run_identifier: str):
 
 
 def screenshots_dir(run_identifier: str):
-    """Where step 7 keeps the screenshots of a run, next to its report; made on demand, readable by the
+    """Where step 9 keeps the screenshots of a run, next to its report; made on demand, readable by the
     user only. Releasing the run deletes it with the report."""
     _require(run_identifier)
     folder = paths.runs_dir() / ("%s.screenshots" % run_identifier)

@@ -47,7 +47,7 @@ public enum RunSection: CaseIterable, Equatable, Sendable {
 /// words, and how far it went.
 public struct RunLine: Equatable, Sendable {
     /// The plugin's steps (`ticket_pilot/runs.py`), one progress dot each.
-    public static let stepCount = 10
+    public static let stepCount = stepNames.count
 
     public var runID: String
     public var section: RunSection
@@ -91,7 +91,7 @@ public struct RunLine: Equatable, Sendable {
         case .needsYou:
             detail = waitingSentence(run.waiting)
         case .inProgress:
-            detail = "Step \(run.step) of \(stepCount) · " + stepLabel(run.stepName) + " · " + duration(stepMinutes)
+            detail = "Step \(stepNumber(run)) of \(stepCount) · " + stepLabel(run.stepName) + " · " + duration(stepMinutes)
         case .reportReady:
             detail = switch commits {
             // Only tested in the app what is merged: a test report, nothing to review.
@@ -117,7 +117,7 @@ public struct RunLine: Equatable, Sendable {
             context: context,
             detail: detail,
             isStuck: isStuck,
-            filledSteps: section == .reportReady ? nil : min(max(run.step, 0), stepCount),
+            filledSteps: section == .reportReady ? nil : min(max(stepNumber(run), 0), stepCount),
             stepTitle: stepLabel(run.stepName),
             sessionButton: SessionButton.title(for: run)
         )
@@ -134,9 +134,15 @@ public struct RunLine: Equatable, Sendable {
 
     /// The plugin's steps, in order (`STEP_NAMES` in `ticket_pilot/runs.py`).
     public static let stepNames = [
-        "understand", "prepare", "research", "compare", "implement", "verify", "app_test", "review", "commits",
+        "understand", "prepare", "research", "compare", "implement", "verify", "review", "commits", "app_test",
         "report",
     ]
+
+    /// The run's step in the current order, from its name: a run started with an older order keeps a
+    /// number that no longer matches. An unknown name keeps the recorded number.
+    public static func stepNumber(_ run: Run) -> Int {
+        stepNames.firstIndex(of: run.stepName).map { $0 + 1 } ?? run.step
+    }
 
     /// What the plugin's step is doing, in plain words; an unknown step reads as its name, capitalized.
     public static func stepLabel(_ stepName: String) -> String {

@@ -73,6 +73,14 @@ public struct RepoConfig: Decodable, Sendable, Hashable {
     }
 }
 
+/// `jira_line` in the config: whether the commits get a `JIRA: <KEY>` line.
+public enum JiraLine: String, Decodable, Sendable, CaseIterable {
+    /// The go asks (the default).
+    case ask
+    case always
+    case never
+}
+
 public struct AppConfig: Decodable, Sendable {
     public var jira: JiraSettings
     public var repos: [RepoConfig]
@@ -86,6 +94,12 @@ public struct AppConfig: Decodable, Sendable {
     public var gitClient: String?
     public var permissionMode: String?
     public var stuckMinutes: [String: Int]
+    /// Whether the go asks for the `JIRA: <KEY>` line of the commits, or applies it always or never.
+    public var jiraLine: JiraLine
+    /// Whether a run looks for the twin tickets and the code of the other platforms.
+    public var comparePlatforms: Bool
+    /// Whether a finished run offers the test in the app.
+    public var testInApp: Bool
 
     private enum CodingKeys: String, CodingKey {
         case jira, repos
@@ -96,6 +110,9 @@ public struct AppConfig: Decodable, Sendable {
         case gitClient = "git_client"
         case permissionMode = "permission_mode"
         case stuckMinutes = "stuck_minutes"
+        case jiraLine = "jira_line"
+        case comparePlatforms = "compare_platforms"
+        case testInApp = "test_in_app"
     }
 
     public init(from decoder: Decoder) throws {
@@ -109,6 +126,9 @@ public struct AppConfig: Decodable, Sendable {
         gitClient = try container.decodeIfPresent(String.self, forKey: .gitClient)
         permissionMode = try container.decodeIfPresent(String.self, forKey: .permissionMode)
         stuckMinutes = try container.decodeIfPresent([String: Int].self, forKey: .stuckMinutes) ?? [:]
+        jiraLine = (try? container.decodeIfPresent(JiraLine.self, forKey: .jiraLine)) ?? .ask
+        comparePlatforms = (try? container.decodeIfPresent(Bool.self, forKey: .comparePlatforms)) ?? true
+        testInApp = (try? container.decodeIfPresent(Bool.self, forKey: .testInApp)) ?? true
     }
 
     public static func load(from url: URL) throws(ConfigError) -> AppConfig {
