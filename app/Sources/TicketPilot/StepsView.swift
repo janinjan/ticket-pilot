@@ -31,6 +31,8 @@ struct StepsView: View {
             }
         }
         .formStyle(.grouped)
+        // The window's background shows: the night blue in dark (`ClosableWindow`).
+        .scrollContentBackground(.hidden)
         .frame(width: 460)
     }
 

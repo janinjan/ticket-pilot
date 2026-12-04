@@ -1,7 +1,7 @@
 import SwiftUI
 import TicketPilotCore
 
-/// The Settings window: the config file, Open at login, the terminal, the workflow, the Jira connection, and
+/// The Settings window: the config file, Open at login, the appearance, the terminal, the workflow, the Jira connection, and
 /// every setup check.
 struct SettingsView: View {
     @Bindable var model: AppModel
@@ -41,6 +41,11 @@ struct SettingsView: View {
                     }
                 }
                 .onAppear(perform: model.refreshNotificationStatus)
+                Picker("Appearance", selection: $model.appearance) {
+                    ForEach(AppAppearance.allCases, id: \.self) { appearance in
+                        Text(appearance.title).tag(appearance)
+                    }
+                }
                 Picker("Terminal", selection: $model.terminalChoiceName) {
                     Text("Automatic (\(model.automaticTerminal?.appName ?? "…"))")
                         .tag(String?.none)
@@ -113,6 +118,8 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        // The window's background shows: the night blue in dark (`ClosableWindow`).
+        .scrollContentBackground(.hidden)
         .frame(width: 480)
         .frame(minHeight: 420, idealHeight: 640)
     }

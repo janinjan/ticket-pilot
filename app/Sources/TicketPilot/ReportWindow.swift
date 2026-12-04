@@ -44,6 +44,7 @@ struct ReportView: View {
             .textSelection(.enabled)
         }
         .frame(minWidth: 480, minHeight: 360)
+        .nightText()
     }
 }
 

@@ -1135,6 +1135,8 @@ final class AppModel {
 
     /// "Play a sound when TicketPilot needs you", in Settings.
     private(set) var playsSoundState = Notifier.playsSound
+    /// "Appearance", in Settings: the system's, light or dark, for the panel and every window.
+    private(set) var appearanceState = AppAppearance.saved(in: .standard)
     /// "Notifications: allowed" / "not allowed" / "sound off", under Settings' test button.
     private(set) var notificationStatus: String?
 
@@ -1179,6 +1181,11 @@ final class AppModel {
         set { setPlaysSound(newValue) }
     }
 
+    var appearance: AppAppearance {
+        get { appearanceState }
+        set { setAppearance(newValue) }
+    }
+
     var terminalChoiceName: String? {
         get { selectedTerminal }
         set { setTerminalApp(newValue) }
@@ -1217,6 +1224,21 @@ final class AppModel {
         guard let reloaded = try? AppConfig.load(from: paths.configFile) else { return loadConfig() }
         config = reloaded
         workflow = WorkflowSettings(reloaded)
+    }
+
+    func setAppearance(_ appearance: AppAppearance) {
+        appearance.save(in: .standard)
+        appearanceState = appearance
+        applyAppearance()
+    }
+
+    /// Sets the app's appearance from the saved choice; nil follows the system.
+    func applyAppearance() {
+        switch appearanceState {
+        case .system: NSApp.appearance = nil
+        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
     }
 
     func setPlaysSound(_ enabled: Bool) {
