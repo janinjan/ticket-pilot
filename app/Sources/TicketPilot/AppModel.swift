@@ -165,6 +165,7 @@ final class AppModel {
     @ObservationIgnored private let addRepositoriesWindow = AddRepositoriesWindow()
     @ObservationIgnored private let settingsWindow = AuxiliaryWindow()
     @ObservationIgnored private let aboutWindow = AuxiliaryWindow()
+    @ObservationIgnored private let stepsWindow = AuxiliaryWindow()
     @ObservationIgnored private let reportWindows = ReportWindows()
     @ObservationIgnored private var config: AppConfig?
     @ObservationIgnored private var poller: JiraPoller?
@@ -1052,6 +1053,11 @@ final class AppModel {
 
     func showSettings() {
         settingsWindow.show(title: "TicketPilot Settings", resizable: true) { SettingsView(model: self) }
+    }
+
+    /// What each step does, with the workflow settings.
+    func showSteps() {
+        stepsWindow.show(title: "TicketPilot Steps") { StepsView(model: self) }
     }
 
     func showAbout() {
