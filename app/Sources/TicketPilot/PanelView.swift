@@ -299,7 +299,7 @@ struct PanelView: View {
                 .accessibilityElement(children: .combine)
             }
             if let filled = line.filledSteps {
-                StepDots(filled: filled, total: RunLine.stepCount, description: line.progressDescription ?? "")
+                StepDotsButton(model: model, filled: filled, progressDescription: line.progressDescription ?? "")
             }
             if model.releasing.contains(line.runID) {
                 removingRow
@@ -550,10 +550,94 @@ private enum Card {
 
 /// One dot per step of the plugin, filled up to the current one, each with its step as tooltip; one
 /// VoiceOver element whose value is "Step N of 10, <phrase>".
+/// The progress dots; a click shows, in a bubble attached to them, what each step does and where the run is.
+private struct StepDotsButton: View {
+    let model: AppModel
+    let filled: Int
+    let progressDescription: String
+    @State private var showsSteps = false
+
+    var body: some View {
+        Button { showsSteps.toggle() } label: {
+            StepDots(filled: filled, total: RunLine.stepCount)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Progress")
+        .accessibilityValue(progressDescription)
+        .accessibilityHint("Shows what each step does")
+        .popover(isPresented: $showsSteps, arrowEdge: .bottom) {
+            StepsPopover(model: model, current: filled)
+        }
+    }
+}
+
+/// The ten steps of a run: done, current or to come, each with what it does; a step a setting turns off
+/// says so.
+private struct StepsPopover: View {
+    let model: AppModel
+    let current: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(StepCatalog.steps) { step in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    marker(step.number)
+                        .frame(width: 18)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(step.number). \(step.title)")
+                            .font(.callout.weight(step.number == current ? .semibold : .regular))
+                            .foregroundStyle(step.number > current ? .secondary : .primary)
+                        Text(step.sentence)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let off = offNote(step.setting) {
+                            Text(off)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .italic()
+                        }
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityValue(state(step.number))
+            }
+            Text("Set in Settings › Workflow, for the next runs.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.top, 2)
+        }
+        .padding(14)
+        .frame(width: 340)
+    }
+
+    @ViewBuilder
+    private func marker(_ number: Int) -> some View {
+        if number < current {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(Brand.orange)
+        } else if number == current {
+            Image(systemName: "circle.inset.filled").foregroundStyle(Brand.orange)
+        } else {
+            Image(systemName: "circle").foregroundStyle(.secondary)
+        }
+    }
+
+    private func state(_ number: Int) -> String {
+        number < current ? "Done" : number == current ? "Current step" : "To come"
+    }
+
+    private func offNote(_ setting: ConfigEditor.WorkflowFlag?) -> String? {
+        switch setting {
+        case .comparePlatforms: model.comparesPlatforms ? nil : "Off in your settings: only the ticket's repo."
+        case .testInApp: model.testsInApp ? nil : "Off in your settings: left to you."
+        case nil: nil
+        }
+    }
+}
+
 private struct StepDots: View {
     let filled: Int
     let total: Int
-    let description: String
 
     var body: some View {
         HStack(spacing: 0) {
@@ -573,8 +657,5 @@ private struct StepDots: View {
                 .help("Step \(index + 1): \(RunLine.stepPhrase(index + 1))")
             }
         }
-        .accessibilityElement()
-        .accessibilityLabel("Progress")
-        .accessibilityValue(description)
     }
 }
