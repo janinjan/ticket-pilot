@@ -871,10 +871,17 @@ final class AppModel {
         acknowledgeIfDone(runID)
         guard let run = runs.first(where: { $0.id == runID }) else { return }
         let report = RunReport.file(runID: run.id, runsDirectory: paths.runsDirectory)
-        if showingReport, RunReport.opensFile(run: run, reportSavedAt: RunReport.modified(report)),
-           let text = try? String(contentsOf: report, encoding: .utf8) {
-            reportWindows.show(runID: run.id, key: run.key, report: text)
-            return
+        let reportSavedAt = RunReport.modified(report)
+        if showingReport, RunReport.opensFile(run: run, reportSavedAt: reportSavedAt) {
+            let page = RunReport.page(runID: run.id, runsDirectory: paths.runsDirectory)
+            if RunReport.opensPage(reportSavedAt: reportSavedAt, pageSavedAt: RunReport.modified(page)) {
+                NSWorkspace.shared.open(page)
+                return
+            }
+            if let text = try? String(contentsOf: report, encoding: .utf8) {
+                reportWindows.show(runID: run.id, key: run.key, report: text)
+                return
+            }
         }
         let action = SessionAction.forOpening(run)
         if config != nil, terminalChoice.isScriptable {

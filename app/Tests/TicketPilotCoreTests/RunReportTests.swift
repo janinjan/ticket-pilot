@@ -18,4 +18,15 @@ struct RunReportTests {
     @Test func unfinishedRunOpensTheSession() {
         #expect(!RunReport.opensFile(run: NeedsYouTrackerTests.run(status: .waiting), reportSavedAt: Self.saved))
     }
+
+    /// A run tested in the app opens its page, written with the last report; an older page is never shown.
+    @Test func aPageWrittenWithTheLastReportOpens() {
+        #expect(RunReport.opensPage(reportSavedAt: Self.saved, pageSavedAt: Self.saved))
+        #expect(RunReport.opensPage(reportSavedAt: Self.saved, pageSavedAt: Self.saved.addingTimeInterval(1)))
+        #expect(!RunReport.opensPage(reportSavedAt: Self.saved, pageSavedAt: Self.saved.addingTimeInterval(-60)))
+        #expect(!RunReport.opensPage(reportSavedAt: Self.saved, pageSavedAt: nil))
+        #expect(!RunReport.opensPage(reportSavedAt: nil, pageSavedAt: Self.saved))
+        let runs = URL(fileURLWithPath: "/state/runs")
+        #expect(RunReport.page(runID: "ABC-1--ios", runsDirectory: runs).path == "/state/runs/ABC-1--ios.report.html")
+    }
 }

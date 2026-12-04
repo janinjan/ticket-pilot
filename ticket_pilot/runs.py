@@ -7,7 +7,7 @@ import re
 import tempfile
 from datetime import datetime, timezone
 
-from ticket_pilot import paths
+from ticket_pilot import paths, report_page
 
 STEP_NAMES = [
     "understand",
@@ -175,21 +175,47 @@ def screenshots_dir(run_identifier: str):
     return folder
 
 
-def save_report(run_identifier: str, text: str) -> None:
-    """Replaces the run's report with `text` (Markdown), readable by the user only."""
-    _require(run_identifier)
-    if not text.strip():
-        raise ValueError("the report is empty")
-    target = report_path(run_identifier)
+def report_page_path(run_identifier: str):
+    """Where the report of a run tested in the app is kept as a web page, with its screenshots."""
+    return paths.runs_dir() / ("%s.report.html" % run_identifier)
+
+
+def _write_private(target, text: str) -> None:
     descriptor, temp_name = tempfile.mkstemp(dir=str(target.parent), suffix=".tmp")
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            handle.write(text if text.endswith("\n") else text + "\n")
+            handle.write(text)
         os.replace(temp_name, str(target))
     except BaseException:
         if os.path.exists(temp_name):
             os.unlink(temp_name)
         raise
+
+
+def save_report(run_identifier: str, text: str):
+    """Replaces the run's report with `text` (Markdown), readable by the user only. When the run kept
+    screenshots, the report is also written as a web page that shows them; returns its path, else None
+    (and a page left by an earlier report is removed)."""
+    run = _require(run_identifier)
+    if not text.strip():
+        raise ValueError("the report is empty")
+    _write_private(report_path(run_identifier), text if text.endswith("\n") else text + "\n")
+    folder = paths.runs_dir() / ("%s.screenshots" % run_identifier)
+    shots = sorted(
+        entry.name for entry in folder.iterdir()
+        if entry.is_file() and report_page.SHOT_PATTERN.fullmatch(entry.name)
+    ) if folder.is_dir() else []
+    page = report_page_path(run_identifier)
+    if not shots:
+        if page.exists():
+            page.unlink()
+        return None
+    title = run["key"] + (" — %s" % run["title"] if run.get("title") else "")
+    subtitle = " · ".join(part for part in (run.get("repo"), run.get("branch"), _now()[:10]) if part)
+    _write_private(page, report_page.render(
+        text, title=title, subtitle=subtitle, shots_folder=folder.name, shots=shots, language=run.get("language"),
+    ))
+    return page
 
 
 def update(run_identifier: str, **fields) -> dict:

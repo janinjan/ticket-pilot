@@ -71,9 +71,13 @@ def cmd_run_done(args: argparse.Namespace) -> int:
 def cmd_run_report(args: argparse.Namespace) -> int:
     if runs.load(args.run_id) is None:
         return _fail("unknown run: %s" % args.run_id)
-    code = _with_run(args, lambda: runs.save_report(args.run_id, sys.stdin.read()))
+    text = sys.stdin.read()
+    code = _with_run(args, lambda: runs.save_report(args.run_id, text))
     if code == 0:
         print(runs.report_path(args.run_id))
+        page = runs.report_page_path(args.run_id)
+        if page.exists():
+            print(page)
     return code
 
 
