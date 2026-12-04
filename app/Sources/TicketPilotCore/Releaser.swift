@@ -213,7 +213,7 @@ public struct Releaser: Sendable {
         }
         do {
             let base = plan.runFile.deletingPathExtension()
-            // The report and the screenshots of step 7, kept next to the run file.
+            // The report and the screenshots of step 9, kept next to the run file.
             for companion in [base.appendingPathExtension("report.md"), base.appendingPathExtension("screenshots")]
             where FileManager.default.fileExists(atPath: companion.path) {
                 try FileManager.default.removeItem(at: companion)
