@@ -9,6 +9,7 @@ struct TicketPilotApp: App {
     var body: some Scene {
         MenuBarExtra {
             PanelView(model: delegate.model)
+                .nightText()
         } label: {
             MenuBarLabel(icon: delegate.model.icon)
         }
@@ -23,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // A menu bar app: no Dock icon, even when run outside its bundle (`LSUIElement`).
         NSApp.setActivationPolicy(.accessory)
+        model.applyAppearance()
         model.start()
         // The status item exists once the first scene update ran.
         Task { @MainActor [weak self] in

@@ -10,6 +10,7 @@ struct PanelView: View {
     private static let listEnd = "listEnd"
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @State private var listHeight: CGFloat = 0
     /// Where the list's content ends, measured in its scroll view: below its bottom, "More below" shows.
     @State private var contentBottom: CGFloat = 0
@@ -73,6 +74,9 @@ struct PanelView: View {
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { host.fit(contentHeight: $0) }
         // Top-aligned, should the window be taller for a moment: never a gap under the menu bar.
         .frame(maxHeight: .infinity, alignment: .top)
+        // In dark, the light windows behind the translucent panel show through as an uneven grey: the icon's
+        // night blue, near opaque, keeps it even. Light stays as the system draws it.
+        .background { if colorScheme == .dark { Brand.night.opacity(0.96) } }
         .background(HostWindowReader(host: host))
         // The panel's window becomes key each time the panel opens, and stops being key when it closes.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
@@ -228,8 +232,7 @@ struct PanelView: View {
                 }
             }
             .padding(10)
-            .background(Brand.orange.opacity(0.12), in: Card.shape)
-            .overlay(Card.shape.strokeBorder(Brand.orange.opacity(0.3), lineWidth: 1))
+            .modifier(SetupCardBackground())
             .accessibilityElement(children: .contain)
         } else {
             text
@@ -263,7 +266,7 @@ struct PanelView: View {
                     ticketRow(issue)
                 }
             }
-            .background(Card.background, in: Card.shape)
+            .modifier(CardBackground())
         }
     }
 
@@ -308,7 +311,7 @@ struct PanelView: View {
             }
         }
         .padding(10)
-        .background(Card.background, in: Card.shape)
+        .modifier(CardBackground())
         .opacity(model.releasing.contains(line.runID) ? 0.6 : 1)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(line.isStuck ? "\(line.name), maybe stuck" : line.name)
@@ -545,7 +548,34 @@ private struct StuckTag: View {
 
 private enum Card {
     static let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-    static let background = Color.primary.opacity(0.06)
+}
+
+/// A card of the panel. On the night blue, a touch lighter and outlined so that it stands out from the
+/// background, more so with Increase Contrast; in light, the system's grey as before.
+private struct CardBackground: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let dark = colorScheme == .dark
+        let increased = contrast == .increased
+        return content
+            .background(dark ? Color.white.opacity(increased ? 0.14 : 0.08) : Color.primary.opacity(0.06), in: Card.shape)
+            .overlay(Card.shape.strokeBorder(dark ? Color.white.opacity(increased ? 0.25 : 0.1) : .clear, lineWidth: 1))
+    }
+}
+
+/// The setup card ("Almost there!"). On the night blue, an orange tint turns a muddy mauve: an opaque
+/// neutral card outlined in orange keeps it warm; in light, the orange tint as before.
+private struct SetupCardBackground: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let dark = colorScheme == .dark
+        return content
+            .background(dark ? Brand.setupCard : Brand.orange.opacity(0.12), in: Card.shape)
+            .overlay(Card.shape.strokeBorder(Brand.orange.opacity(dark ? 0.4 : 0.3), lineWidth: 1))
+    }
 }
 
 /// One dot per step of the plugin, filled up to the current one, each with its step as tooltip; one
@@ -567,6 +597,8 @@ private struct StepDotsButton: View {
         .accessibilityHint("Shows what each step does")
         .popover(isPresented: $showsSteps, arrowEdge: .bottom) {
             StepsPopover(model: model, current: filled)
+                .nightText()
+                .nightPresentation()
         }
     }
 }

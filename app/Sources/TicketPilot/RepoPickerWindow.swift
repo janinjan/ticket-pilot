@@ -19,7 +19,7 @@ final class RepoPickerWindow {
             onStart: onStart,
             onCancel: { [weak self] in self?.close() }
         )
-        let window = ClosableWindow(contentViewController: NSHostingController(rootView: view))
+        let window = ClosableWindow(contentViewController: NSHostingController(rootView: view.nightText()))
         window.title = "Start \(issue.key)"
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
