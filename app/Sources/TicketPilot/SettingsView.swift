@@ -1,7 +1,8 @@
 import SwiftUI
 import TicketPilotCore
 
-/// The Settings window: the config file, Open at login, the terminal, the Jira connection, and every setup check.
+/// The Settings window: the config file, Open at login, the terminal, the workflow, the Jira connection, and
+/// every setup check.
 struct SettingsView: View {
     @Bindable var model: AppModel
 
@@ -54,6 +55,7 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            WorkflowSection(model: model)
             JiraSection(model: model)
             Section("Diagnostics") {
                 if let configError = model.configError {
@@ -238,5 +240,30 @@ private struct CheckRow<Actions: View>: View {
 extension CheckRow where Actions == EmptyView {
     init(ok: Bool, title: String, detail: String) {
         self.init(ok: ok, title: title, detail: detail, fix: nil) { EmptyView() }
+    }
+}
+
+/// How a run goes: the `JIRA: <KEY>` line of the commits, and the steps window with the optional parts.
+private struct WorkflowSection: View {
+    @Bindable var model: AppModel
+
+    var body: some View {
+        Section {
+            Picker("JIRA line in the commits", selection: $model.jiraLineChoice) {
+                Text("Ask at the go").tag(JiraLine.ask)
+                Text("Always").tag(JiraLine.always)
+                Text("Never").tag(JiraLine.never)
+            }
+            .disabled(model.configError != nil)
+            .accessibilityHint(model.configError == nil ? "" : "Fix the config first, see Diagnostics")
+            Button("Show the steps…", action: model.showSteps)
+                .accessibilityHint("What each step of a run does, with the settings of its optional parts")
+        } header: {
+            Text("Workflow")
+        } footer: {
+            Text("Saved in your config. Applies to the next runs.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
     }
 }
