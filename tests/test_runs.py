@@ -239,6 +239,33 @@ class RunsCliTests(RunsTestCase):
         self.assertEqual(out.strip(), str(path))
         self.assertEqual(path.read_text(encoding="utf-8"), "# Report\n\nDone.\n")
         self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        # No screenshots, no page.
+        self.assertFalse(runs.report_page_path("ABC-1--app").exists())
+
+    def test_a_tested_run_gets_its_report_as_a_page(self):
+        self.run_cli("run-start", "ABC-1", "app", "/tmp/app")
+        self.run_cli("run-set", "ABC-1--app", "--title", "Show the distance", "--branch", "abc-1")
+        self.run_cli("run-shots", "ABC-1--app")
+        folder = paths.runs_dir() / "ABC-1--app.screenshots"
+        (folder / "case-1-toggle-on.png").write_bytes(b"png")
+        (folder / "notes.txt").write_text("not a screenshot")
+        report = "## Test plan\n\n1. Distance shown ✅ (`case-1-toggle-on.png`)\n"
+        with unittest.mock.patch("sys.stdin", io.StringIO(report)):
+            code, out, _ = self.run_cli("run-report", "ABC-1--app")
+        self.assertEqual(code, 0)
+        page = runs.report_page_path("ABC-1--app")
+        self.assertEqual(out.split(), [str(runs.report_path("ABC-1--app")), str(page)])
+        text = page.read_text(encoding="utf-8")
+        self.assertIn("<title>ABC-1 — Show the distance</title>", text)
+        self.assertIn('src="ABC-1--app.screenshots/case-1-toggle-on.png"', text)
+        self.assertNotIn("notes.txt", text)
+        self.assertEqual(os.stat(page).st_mode & 0o777, 0o600)
+        # Without screenshots any more, the page of an earlier report goes.
+        (folder / "case-1-toggle-on.png").unlink()
+        with unittest.mock.patch("sys.stdin", io.StringIO(report)):
+            code, out, _ = self.run_cli("run-report", "ABC-1--app")
+        self.assertEqual(out.split(), [str(runs.report_path("ABC-1--app"))])
+        self.assertFalse(page.exists())
 
     def test_cli_run_shots_gives_the_folder_of_the_screenshots(self):
         self.run_cli("run-start", "ABC-1", "app", "/tmp/app")

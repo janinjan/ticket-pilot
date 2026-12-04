@@ -151,6 +151,13 @@ class StartSkillTests(unittest.TestCase):
         self.assertNotIn("test_offer", text)
         self.assertNotIn("--test-offer", text)
 
+    def test_a_tested_run_hands_over_its_report_as_a_page(self):
+        sections = step_sections(skill())
+        self.assertIn("cite it in the test plan next to the result by its file name", sections[9])
+        report = sections[10]
+        self.assertIn("also writes the report as a web page", report)
+        self.assertIn("give that path to the user after the report", report)
+
     def test_a_late_test_fixes_with_a_fixup(self):
         app_test = step_sections(skill())[9]
         self.assertIn("short path", app_test)

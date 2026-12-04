@@ -280,6 +280,8 @@ import Testing
         defer { f.cleanUp() }
         let report = RunReport.file(runID: f.run.id, runsDirectory: f.runsDirectory)
         try Data("# Report".utf8).write(to: report)
+        let page = RunReport.page(runID: f.run.id, runsDirectory: f.runsDirectory)
+        try Data("<html>".utf8).write(to: page)
         let shots = f.runsDirectory.appendingPathComponent("\(f.run.id).screenshots")
         try FileManager.default.createDirectory(at: shots, withIntermediateDirectories: true)
         try Data("png".utf8).write(to: shots.appendingPathComponent("case-1.png"))
@@ -290,6 +292,7 @@ import Testing
         #expect(try f.branches().isEmpty)
         #expect(!f.fileManager.fileExists(atPath: f.runFile.path))
         #expect(!f.fileManager.fileExists(atPath: report.path))
+        #expect(!f.fileManager.fileExists(atPath: page.path))
     }
 
     @Test func test_dirtyWorktreeIsKept() throws {
