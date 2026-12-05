@@ -29,6 +29,9 @@ public enum Keychain {
     /// Stores `password` as the generic password of `service` and `account`: replaces an existing
     /// item, adds one otherwise. Never logs or persists it elsewhere. `label` names the item in Keychain
     /// Access; `thisDeviceOnly` keeps it readable only while the Mac is unlocked, and out of backups.
+    /// The item is made again rather than updated: an update keeps the item's access list, which names the
+    /// app that made it, so another build of the app (a new version, a build from source) would have to be
+    /// allowed again on the very next read. Made again, it belongs to the app that just wrote it.
     public static func setPassword(
         _ password: String,
         service: String,
@@ -37,20 +40,20 @@ public enum Keychain {
         thisDeviceOnly: Bool = false
     ) throws(KeychainError) {
         guard !DebugFlags.current.skipsKeychain else { return }
-        // Updates whichever account holds the item, so one stored under another account is replaced.
+        // Removes whichever account holds the item, so one stored under another account is replaced.
         let existing: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,
         ]
-        let data = Data(password.utf8)
-        var changes: [CFString: Any] = [kSecValueData: data]
-        if let label { changes[kSecAttrLabel] = label }
-        if thisDeviceOnly { changes[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly }
-        let updateStatus = SecItemUpdate(existing as CFDictionary, changes as CFDictionary)
-        if updateStatus == errSecSuccess { return }
-        guard updateStatus == errSecItemNotFound else { throw .unexpected(updateStatus) }
-        var attributes = existing.merging(changes) { _, change in change }
+        let deleteStatus = SecItemDelete(existing as CFDictionary)
+        guard deleteStatus == errSecSuccess || deleteStatus == errSecItemNotFound else {
+            throw .unexpected(deleteStatus)
+        }
+        var attributes = existing
         attributes[kSecAttrAccount] = account
+        attributes[kSecValueData] = Data(password.utf8)
+        if let label { attributes[kSecAttrLabel] = label }
+        if thisDeviceOnly { attributes[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly }
         let addStatus = SecItemAdd(attributes as CFDictionary, nil)
         guard addStatus == errSecSuccess else { throw .unexpected(addStatus) }
     }
