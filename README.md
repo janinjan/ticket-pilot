@@ -4,10 +4,7 @@ A Claude Code plugin that turns an assigned Jira ticket into verified, review-re
 
 You give it a ticket key. It reads everything linked to the ticket, waits for your go, then works in a dedicated git worktree and stops at local commits, a test plan and a report. It never sends anything to anyone on its own.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/steps-dark.png">
-  <img src="docs/screenshots/steps-light.png" alt="The TicketPilot panel with a ticket waiting for the go, a run at step 5 of 10 and its steps, next to tickets ready to start" width="690">
-</picture>
+<img src="docs/screenshots/steps-dark.png" alt="The TicketPilot panel with a ticket waiting for the go, a run at step 5 of 10 and its steps, next to tickets ready to start" width="690">
 
 ## Quick start
 
@@ -270,10 +267,7 @@ Under the hood: OAuth 2.1 with dynamic client registration of a public "TicketPi
 
 When the Keychain refuses to give the stored sign-in, the panel offers "Connect Jira →".
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/connect-jira-dark.png">
-  <img src="docs/screenshots/connect-jira-light.png" alt="The TicketPilot panel on a first launch, asking to connect Jira" width="345">
-</picture>
+<img src="docs/screenshots/connect-jira-dark.png" alt="The TicketPilot panel on a first launch, asking to connect Jira" width="345">
 
 ### Sessions and terminals
 
