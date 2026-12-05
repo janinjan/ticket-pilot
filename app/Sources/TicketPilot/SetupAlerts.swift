@@ -14,8 +14,7 @@ extension Alerts {
         alert.accessoryView = popUp
         alert.addButton(withTitle: "Use this site")
         alert.addButton(withTitle: "Cancel")
-        NSApp.activate()
-        guard alert.runModal() == .alertFirstButtonReturn, sites.indices.contains(popUp.indexOfSelectedItem) else { return nil }
+        guard present(alert) == .alertFirstButtonReturn, sites.indices.contains(popUp.indexOfSelectedItem) else { return nil }
         return sites[popUp.indexOfSelectedItem]
     }
 }
