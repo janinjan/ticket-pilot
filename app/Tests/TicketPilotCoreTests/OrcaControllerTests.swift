@@ -103,6 +103,18 @@ final class ScriptedOrca: ProcessRunning, @unchecked Sendable {
         #expect(GhosttyError.timedOut.alertKey == GhosttyError.timedOut.kind)
     }
 
+    @Test func test_runningTerminals_withOrcaNotRunning() throws {
+        let runner = ScriptedOrca(["status": [Self.status(running: false)]])
+        #expect(try OrcaController(runner: runner, cli: Self.cli).runningTerminals().isEmpty)
+        #expect(orcaArguments(runner) == [["status", "--json"]])
+    }
+
+    @Test func test_closeTab() throws {
+        let runner = ScriptedOrca(["terminal close": [Self.ok()]])
+        try OrcaController(runner: runner, cli: Self.cli).closeTab(terminalID: "term_a")
+        #expect(orcaArguments(runner) == [["terminal", "close", "--terminal", "term_a", "--tab", "--json"]])
+    }
+
     @Test func test_listTerminalsSkipsDisconnected() throws {
         let runner = ScriptedOrca(["status": [Self.status(running: true)], "terminal list": [Self.ok("""
         {"terminals":[{"handle":"term_a","title":"ABC-1 · claude","worktreePath":"/r","connected":false}]}

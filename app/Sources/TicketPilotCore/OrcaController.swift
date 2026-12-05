@@ -37,7 +37,7 @@ public enum OrcaError: ScriptableTerminalError, Equatable {
 
 /// Drives Orca through its `orca` CLI (`--json` on every command). Sessions open in a terminal tab of the
 /// repo's main checkout, which Orca knows as a worktree of the repo; Orca never creates a worktree here.
-/// It only lists, focuses and opens tabs; it never types into nor closes an existing one.
+/// It lists, focuses and opens tabs, and closes the tab of a removed run's session; it never types into one.
 public struct OrcaController: ScriptableTerminal {
     public var runner: ProcessRunning
     public var cli: String
@@ -64,6 +64,16 @@ public struct OrcaController: ScriptableTerminal {
     /// them) and Orca shows them again, so a live session is found rather than started twice.
     public func listTerminals() throws -> [TerminalSurface] {
         try ensureRunning()
+        return try terminals()
+    }
+
+    /// The terminals of an Orca already running; none, without launching it, when it is not.
+    public func runningTerminals() throws -> [TerminalSurface] {
+        guard try isRunning() else { return [] }
+        return try terminals()
+    }
+
+    private func terminals() throws -> [TerminalSurface] {
         let result = try call(["terminal", "list"])
         guard let terminals = result["terminals"] as? [[String: Any]] else {
             throw OrcaError.commandFailed("Orca returned no terminal list.")
@@ -102,6 +112,11 @@ public struct OrcaController: ScriptableTerminal {
         guard result.status == 0 else {
             throw OrcaError.commandFailed(result.error.trimmingCharacters(in: .whitespacesAndNewlines))
         }
+    }
+
+    /// Closes the whole tab of `terminalID`, the shell left in it included.
+    public func closeTab(terminalID: String) throws {
+        _ = try call(["terminal", "close", "--terminal", terminalID, "--tab"])
     }
 
     /// Starts Orca when it is not running, adds `directory` to Orca when Orca does not know it, then opens
