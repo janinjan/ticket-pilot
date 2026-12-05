@@ -6,18 +6,31 @@ import Foundation
 ///   skipped, so a debug build never touches (nor prompts for) the user's real sign-in.
 /// - `TICKET_PILOT_DEBUG_FAKE_TICKETS=<n>`: Jira is replaced by `n` made-up tickets, plus a new one from the
 ///   second read (implies no Keychain); the tickets seen and the new ones are kept apart from the real ones.
+///   `demo` gives instead a few made-up tickets that read like real ones, for the README's screenshots.
 public struct DebugFlags: Equatable, Sendable {
     public var opensPanel: Bool
     public var skipsKeychain: Bool
     public var fakeTicketCount: Int?
+    public var demoTickets: Bool
 
     public init(environment: [String: String] = ProcessInfo.processInfo.environment) {
         opensPanel = environment["TICKET_PILOT_DEBUG_OPEN_PANEL"] == "1"
-        fakeTicketCount = environment["TICKET_PILOT_DEBUG_FAKE_TICKETS"].flatMap(Int.init).flatMap { $0 >= 0 ? $0 : nil }
+        demoTickets = environment["TICKET_PILOT_DEBUG_FAKE_TICKETS"] == "demo"
+        fakeTicketCount = demoTickets
+            ? Self.demoIssues.count
+            : environment["TICKET_PILOT_DEBUG_FAKE_TICKETS"].flatMap(Int.init).flatMap { $0 >= 0 ? $0 : nil }
         skipsKeychain = environment["TICKET_PILOT_DEBUG_NO_KEYCHAIN"] == "1" || fakeTicketCount != nil
     }
 
     public static let current = DebugFlags()
+
+    /// Made-up tickets of a made-up shop app, for the README's screenshots.
+    public static let demoIssues = [
+        JiraIssue(key: "SHOP-142", summary: "[iOS] Show the delivery price on the product card", statusName: "To Start", statusCategory: .toDo),
+        JiraIssue(key: "SHOP-151", summary: "[Android] Pre-select the parcel size when posting an item", statusName: "Backlog", statusCategory: .toDo),
+        JiraIssue(key: "SHOP-133", summary: "[Web] Remove the legacy checkout toggle", statusName: "Backlog", statusCategory: .toDo),
+        JiraIssue(key: "SHOP-160", summary: "[iOS] Add a seller badge to the profile header", statusName: "Backlog", statusCategory: .toDo),
+    ]
 
     /// `count` made-up tickets, half ready to start and half in the backlog.
     public static func fakeIssues(count: Int) -> [JiraIssue] {

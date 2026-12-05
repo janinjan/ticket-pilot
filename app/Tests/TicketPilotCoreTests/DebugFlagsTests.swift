@@ -32,6 +32,14 @@ import Testing
         #expect(DebugFlags(environment: ["TICKET_PILOT_DEBUG_FAKE_TICKETS": "-1"]).fakeTicketCount == nil)
     }
 
+    @Test func test_demoTickets() {
+        let flags = DebugFlags(environment: ["TICKET_PILOT_DEBUG_FAKE_TICKETS": "demo"])
+        #expect(flags.demoTickets)
+        #expect(flags.skipsKeychain)
+        #expect(flags.fakeTicketCount == DebugFlags.demoIssues.count)
+        #expect(!DebugFlags(environment: [:]).demoTickets)
+    }
+
     @Test func test_fakeIssues_thenReadyAndBacklog() {
         let issues = DebugFlags.fakeIssues(count: 3)
 

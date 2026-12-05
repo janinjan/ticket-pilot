@@ -67,7 +67,7 @@ struct DebugJira: JiraSearching {
     let reads: DebugJiraReads
 
     func openAssignedIssues() async throws(JiraError) -> [JiraIssue] {
-        DebugFlags.fakeIssues(count: count, read: await reads.next())
+        DebugFlags.current.demoTickets ? DebugFlags.demoIssues : DebugFlags.fakeIssues(count: count, read: await reads.next())
     }
 
     func statusCategories(of keys: [String]) async throws(JiraError) -> [String: JiraIssue.StatusCategory] {
