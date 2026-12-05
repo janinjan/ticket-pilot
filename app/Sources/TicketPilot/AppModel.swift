@@ -1555,16 +1555,24 @@ final class AppModel {
         signInID = nil
     }
 
-    /// Forgets the Atlassian sign-in (deletes its Keychain item) and checks the setup again.
+    /// Forgets the Atlassian sign-in (deletes its Keychain item), empties the ticket list and checks the setup again.
     func disconnectJira() {
         cancelSignIn()
         let auth = atlassianAuth
         Task { [weak self] in
             await auth.disconnect()
-            self?.jiraAccount = nil
-            self?.noJiraSite = false
-            self?.hasAtlassianSignIn = false
-            self?.runDoctor()
+            guard let self else { return }
+            jiraAccount = nil
+            noJiraSite = false
+            hasAtlassianSignIn = false
+            // The tickets read before go too: under "Connect Jira to see your tickets here", a list would
+            // read as current. The runs stay, with their titles.
+            issues = []
+            ticketsUpdatedAt = nil
+            // Jira has not answered for this sign-in: the empty list is not "No tickets assigned to you".
+            jiraAnswered = false
+            rebuildTodo()
+            runDoctor()
         }
     }
 
