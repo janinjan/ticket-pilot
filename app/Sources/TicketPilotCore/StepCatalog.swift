@@ -31,7 +31,7 @@ public enum StepCatalog {
         case "review": "A reviewer and an auditor read the whole change; what they confirm is fixed."
         case "commits": "Creates the commits, split by size, and verifies each one."
         case "report": "Writes the report and gives the command that sends the branch."
-        case "app_test": "Asks you once the commits are ready; on a yes, launches the app and runs the test plan."
+        case "app_test": "Asks you once the commits are ready; on a yes, launches the app on a simulator or emulator and runs the test plan."
         default: ""
         }
     }
