@@ -39,6 +39,20 @@ final class FakeRunner: ProcessRunning, @unchecked Sendable {
         #expect(runner.calls == [.init(executable: "/usr/bin/open", arguments: ["-a", "Ghostty", file.path])])
     }
 
+    @Test func launcherLaunchesWezTermBeforeOpeningTheScript() throws {
+        let dir = try makeDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let runner = FakeRunner()
+        let launcher = TerminalLauncher(appName: "WezTerm", scriptsDirectory: dir, runner: runner)
+        try launcher.open(command: "true")
+
+        let file = dir.appendingPathComponent(try #require(try FileManager.default.contentsOfDirectory(atPath: dir.path).first))
+        #expect(runner.calls == [
+            .init(executable: "/usr/bin/open", arguments: ["-a", "WezTerm"]),
+            .init(executable: "/usr/bin/open", arguments: ["-a", "WezTerm", file.path]),
+        ])
+    }
+
     @Test func launcherCreatesMissingDirectory() throws {
         let dir = try makeDirectory().appendingPathComponent("launch")
         defer { try? FileManager.default.removeItem(at: dir.deletingLastPathComponent()) }

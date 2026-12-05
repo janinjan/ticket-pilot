@@ -21,7 +21,16 @@ public struct TerminalLauncher: Sendable {
         let file = scriptsDirectory.appendingPathComponent("\(UUID().uuidString).command")
         try "#!/bin/zsh -l\n\(command)\n".write(to: file, atomically: true, encoding: .utf8)
         try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        if launchesBeforeOpening {
+            try launch(["-a", appName])
+        }
         try launch(["-a", appName, file.path])
+    }
+
+    /// WezTerm, when it is not running, opens on an empty shell and drops the script it is launched with: it
+    /// is launched first (`open -a` returns once the app answers), then given the script.
+    private var launchesBeforeOpening: Bool {
+        appName.caseInsensitiveCompare("WezTerm") == .orderedSame
     }
 
     public func activate() throws {
