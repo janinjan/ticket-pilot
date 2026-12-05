@@ -20,17 +20,17 @@ You give it a ticket key. It reads everything linked to the ticket, waits for yo
 
 ## What it does
 
-Running `/ticket-pilot:start <KEY>` walks through 10 mandatory steps:
+Running `/ticket-pilot:start <KEY>` walks through 10 steps. Two parts can be turned off in the app's steps window: the comparison with the other platforms (step 3) and the test in the app (step 9).
 
 1. Understand: read the ticket, every comment and every linked source, then list the numbered requests and wait for your go.
 2. Prepare: sync the repo, create a dedicated worktree and branch, and run the repo setup.
-3. Research: explore in parallel the twin tickets, the other platforms, the backend contract, precedents and the module architecture.
+3. Research: explore in parallel the backend contract, precedents and the module architecture, and the twin tickets and the code of the other platforms unless `compare_platforms` is `false`.
 4. Compare and decide: build a comparison table, ask one question per real divergence, and settle the target behaviour.
 5. Implement: write the change behind a feature toggle, with tests, following the repo conventions.
 6. Verify: build, run the tests, check snapshots, test necessity, and that the toggle OFF behaviour is unchanged.
 7. Review and audit: run a reviewer agent (score from -2 to +2) and an auditor agent with a fresh context, then fix what is confirmed.
 8. Commits: create Conventional Commits, split by size when over the threshold, and verify every commit one by one.
-9. Test in the app: ask whether to test now, then launch the app and drive it, and run the QA-format test plan.
+9. Test in the app: ask whether to test now, then launch the app and drive it, and run the QA-format test plan; with `test_in_app` set to `false`, no question: the report holds the test plan for you to run.
 10. Report: summarize requests, alignment, proofs and the test plan with its results, and print the command that sends the branch.
 
 Progress is tracked per run in the ticket-pilot state directory, so a stopped run can be resumed.
