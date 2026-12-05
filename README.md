@@ -4,6 +4,11 @@ A Claude Code plugin that turns an assigned Jira ticket into verified, review-re
 
 You give it a ticket key. It reads everything linked to the ticket, waits for your go, then works in a dedicated git worktree and stops at local commits, a test plan and a report. It never sends anything to anyone on its own.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/steps-dark.png">
+  <img src="docs/screenshots/steps-light.png" alt="The TicketPilot panel with a ticket waiting for the go, a run at step 5 of 10 and its steps, next to tickets ready to start" width="690">
+</picture>
+
 ## Quick start
 
 1. Install the menu bar app: download `TicketPilot-<version>.zip` from the [latest release](https://github.com/janinjan/ticket-pilot/releases/latest), unzip it and move `TicketPilot.app` to `/Applications`, then open it. It offers to install the Claude Code plugin it carries. Without the app, install the plugin alone:
@@ -264,6 +269,11 @@ The app reads Jira only through the Atlassian Remote MCP server (`https://mcp.at
 Under the hood: OAuth 2.1 with dynamic client registration of a public "TicketPilot" client, PKCE (S256) and a one-shot listener on `127.0.0.1` (random port, closed after the callback or five minutes; it only accepts the callback of this sign-in). The sign-in (client id, access and refresh tokens, expiry) is one Keychain item of the service `ticket-pilot-atlassian-mcp` (this Mac only, readable while it is unlocked), refreshed when it expires, never written to a file or a log. Jira is then read with the server's `getAccessibleAtlassianResources` (the site of `jira.site`), `searchJiraIssuesUsingJql` and `atlassianUserInfo` tools, the only ones the app calls.
 
 When the Keychain refuses to give the stored sign-in, the panel offers "Connect Jira →".
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/connect-jira-dark.png">
+  <img src="docs/screenshots/connect-jira-light.png" alt="The TicketPilot panel on a first launch, asking to connect Jira" width="345">
+</picture>
 
 ### Sessions and terminals
 
