@@ -69,6 +69,13 @@ public struct RunLine: Equatable, Sendable {
     /// What the session button says (`SessionButton.title`).
     public var sessionButton: String
 
+    /// "Step 4 of 10 · Comparing", above the question of a run waiting for you: the step it stopped at,
+    /// which a run in progress already says in `detail`; nil otherwise.
+    public var waitingStep: String? {
+        guard section == .needsYou, let filled = filledSteps else { return nil }
+        return "Step \(filled) of \(Self.stepCount) · \(stepTitle)"
+    }
+
     /// The progress dots read aloud: "Step 6 of 10, Verifying"; nil without dots.
     public var progressDescription: String? {
         filledSteps.map { "Step \($0) of \(Self.stepCount), \(stepTitle)" }

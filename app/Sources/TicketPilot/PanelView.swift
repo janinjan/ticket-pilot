@@ -292,6 +292,12 @@ struct PanelView: View {
                     Text(line.context)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    if let step = line.waitingStep {
+                        Text(step)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 2)
+                    }
                     Text(line.detail)
                         .font(.callout)
                         .foregroundStyle(line.section == .needsYou ? .primary : .secondary)

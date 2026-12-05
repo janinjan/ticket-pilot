@@ -129,6 +129,8 @@ import Testing
         run.waiting?.text = "Which layout?"
         let line = RunLine.make(run, now: Self.now, stuckMinutes: [:])
         #expect(line.detail == "Waiting for your answer: Which layout?")
+        #expect(line.waitingStep == "Step 6 of 10 · Verifying (build, tests)")
+        #expect(RunLine.make(Self.run(step: 6), now: Self.now, stuckMinutes: [:]).waitingStep == nil)
         // Without a title of its own, the key is the title and is not repeated below it.
         #expect(line.title == "ABC-1")
         #expect(line.context == "iOS")
