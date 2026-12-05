@@ -355,8 +355,7 @@ private struct TokenError: Error {}
         let mcp = try check(checks, .mcp)
         #expect(!mcp.ok)
         #expect(!mcp.blocksStart)
-        #expect(mcp.detail.contains("atlassian"))
-        #expect(!mcp.detail.contains("figma"))
+        #expect(mcp.detail == "Atlassian not connected (atlassian) · Figma connected")
         #expect(!checks.allSatisfy { $0.ok })
         #expect(checks.canStart(repo: "ios"))
     }
@@ -367,7 +366,47 @@ private struct TokenError: Error {}
         let checks = await (try makeDoctor(fixture, runner: MCPRunner(output: "other: z - ✓ Connected\n"))).run()
         let mcp = try check(checks, .mcp)
         #expect(mcp.ok)
-        #expect(mcp.detail == "not configured")
+        #expect(mcp.detail == "no Atlassian server · no design tool")
+    }
+
+    @Test func mcpCheck_withAnotherDesignTool() {
+        let check = Doctor.mcpCheck(listing: "atlassian: https://x - ✓ Connected\nmiro: https://m - ✓ Connected\n")
+        #expect(check.ok)
+        #expect(check.detail == "Atlassian connected · Miro connected")
+    }
+
+    @Test func mcpCheck_withoutDesignTool() {
+        let check = Doctor.mcpCheck(listing: "atlassian: https://x - ✓ Connected\ngmail: npx g - ✗ Failed\n")
+        #expect(check.ok)
+        #expect(check.detail == "Atlassian connected · no design tool")
+    }
+
+    @Test func mcpCheck_withOneOfTwoServersOfAToolFailing() {
+        let listing = """
+        atlassian: https://x - ✓ Connected
+        figma-developer-mcp: npx -y figma-developer-mcp --stdio - ✗ Failed to connect
+        figma-remote-mcp: https://mcp.figma.com/mcp (HTTP) - ✓ Connected
+        """
+        let check = Doctor.mcpCheck(listing: listing)
+        #expect(check.ok)
+        #expect(check.detail == "Atlassian connected · Figma connected (figma-developer-mcp not connected)")
+    }
+
+    @Test func mcpCheck_withAServerNotChecked() {
+        let listing = """
+        atlassian: https://x - ✓ Connected
+        figma-developer-mcp: npx -y figma-developer-mcp --stdio - - Not checked (folder not trusted; run `claude` here)
+        figma-remote-mcp: https://mcp.figma.com/mcp (HTTP) - ✓ Connected
+        """
+        let check = Doctor.mcpCheck(listing: listing)
+        #expect(check.ok)
+        #expect(check.detail == "Atlassian connected · Figma connected")
+    }
+
+    @Test func mcpCheck_withADesignToolFailing() {
+        let check = Doctor.mcpCheck(listing: "atlassian: https://x - ✓ Connected\nmiro: https://m - ✗ Needs authentication\n")
+        #expect(!check.ok)
+        #expect(check.detail == "Atlassian connected · Miro not connected (miro)")
     }
 
     @Test func mcpListFailureIsAWarning() async throws {

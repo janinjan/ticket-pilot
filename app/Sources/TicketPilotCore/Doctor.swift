@@ -86,7 +86,13 @@ extension Array where Element == HealthCheck {
 public struct Doctor: Sendable {
     private static let pluginKey = "ticket-pilot@ticket-pilot"
     private static let lowDiskBytes: Int64 = 10 * 1024 * 1024 * 1024
-    private static let mcpNames = ["atlassian", "figma"]
+    /// The MCP servers step 1 reads with, by the word their name holds: Atlassian for the ticket and its
+    /// pages, a design tool for the designs. A developer may have any design tool, or none.
+    static let ticketTool = (name: "Atlassian", word: "atlassian")
+    static let designTools = [
+        (name: "Figma", word: "figma"), (name: "Miro", word: "miro"),
+        (name: "Penpot", word: "penpot"), (name: "Sketch", word: "sketch"),
+    ]
 
     /// Nil while there is no usable config: only the checks that need none run.
     private let config: AppConfig?
@@ -337,23 +343,40 @@ public struct Doctor: Sendable {
                 detail: timedOut ? "claude mcp list took too long to answer" : "could not list the MCP servers"
             )
         }
-        var concerned: [String] = []
-        var sawServer = false
-        for line in result.output.split(whereSeparator: \.isNewline) {
-            let lowercased = line.lowercased()
-            guard Self.mcpNames.contains(where: lowercased.contains) else { continue }
-            sawServer = true
-            if line.range(of: #"\bConnected\b"#, options: .regularExpression) == nil {
-                concerned.append(line.split(separator: ":", maxSplits: 1).first.map(String.init) ?? String(line))
+        return Self.mcpCheck(listing: result.output)
+    }
+
+    /// What `claude mcp list` says of the servers step 1 reads with, tool by tool: one connected server
+    /// is enough for a tool (another one of it failing is named, without a warning); a tool whose servers
+    /// all fail is a warning; a tool not set up is only said, since not everyone has a design tool.
+    static func mcpCheck(listing: String) -> HealthCheck {
+        let servers = listing.split(whereSeparator: \.isNewline).compactMap { line -> (name: String, connected: Bool)? in
+            guard let colon = line.firstIndex(of: ":") else { return nil }
+            let name = line[..<colon].trimmingCharacters(in: .whitespaces)
+            // "Not checked (folder not trusted)" says nothing of the server: left out.
+            guard !name.isEmpty, !line.contains("Not checked") else { return nil }
+            return (name, line.range(of: #"\bConnected\b"#, options: .regularExpression) != nil)
+        }
+        var parts: [String] = []
+        var warns = false
+        func describe(_ tool: (name: String, word: String)) -> Bool {
+            let mine = servers.filter { $0.name.lowercased().contains(tool.word) }
+            guard !mine.isEmpty else { return false }
+            let failing = mine.filter { !$0.connected }.map(\.name)
+            if failing.count == mine.count {
+                warns = true
+                parts.append("\(tool.name) not connected (\(failing.joined(separator: ", ")))")
+            } else if failing.isEmpty {
+                parts.append("\(tool.name) connected")
+            } else {
+                parts.append("\(tool.name) connected (\(failing.joined(separator: ", ")) not connected)")
             }
+            return true
         }
-        if !sawServer {
-            return HealthCheck(id: .mcp, ok: true, detail: "not configured")
-        }
-        if concerned.isEmpty {
-            return HealthCheck(id: .mcp, ok: true, detail: "Atlassian and Figma servers connected")
-        }
-        return HealthCheck(id: .mcp, ok: false, detail: "Not connected: " + concerned.joined(separator: ", "))
+        if !describe(ticketTool) { parts.append("no Atlassian server") }
+        let designs = designTools.filter { describe($0) }
+        if designs.isEmpty { parts.append("no design tool") }
+        return HealthCheck(id: .mcp, ok: !warns, detail: parts.joined(separator: " · "))
     }
 
     /// Whether every repo folder is there: how many, or the ones missing. Settings › Repositories lists
