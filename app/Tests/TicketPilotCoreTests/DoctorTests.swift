@@ -385,6 +385,27 @@ private struct TokenError: Error {}
         }
     }
 
+    @Test func mcpListTimeoutSaysSo() async throws {
+        let fixture = try makeFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.home) }
+        let slow = MCPRunner()
+        slow.result = .success(ProcessResult(status: 1, output: "", error: "timed out after 90.0 seconds"))
+        let checks = await (try makeDoctor(fixture, runner: slow)).run()
+        let mcp = try check(checks, .mcp)
+        #expect(!mcp.ok)
+        #expect(mcp.detail == "claude mcp list took too long to answer")
+    }
+
+    @Test func runWithoutMCP_leavesTheMCPCheckToCome() async throws {
+        let fixture = try makeFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.home) }
+        let runner = MCPRunner(output: "atlassian: https://x - ✓ Connected\n")
+        let checks = await (try makeDoctor(fixture, runner: runner)).runWithoutMCP()
+        #expect(checks.map(\.id) == [.claudeCLI, .plugin, .jiraSignIn, .jiraReachable, .mcp, .repoPaths, .diskSpace])
+        #expect(try check(checks, .mcp) == Doctor.mcpChecking)
+        #expect(runner.calls.isEmpty)
+    }
+
     @Test func missingRepoPathBlocksOnlyThatRepo() async throws {
         let fixture = try makeFixture(existingRepos: false)
         defer { try? FileManager.default.removeItem(at: fixture.home) }

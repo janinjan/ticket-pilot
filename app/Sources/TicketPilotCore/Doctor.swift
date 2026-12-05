@@ -92,6 +92,8 @@ public struct Doctor: Sendable {
     private let config: AppConfig?
     private let home: URL
     private let runner: ProcessRunning
+    /// `claude mcp list` asks every configured server in turn: with many, it outlasts the other checks.
+    private let mcpRunner: ProcessRunning
     private let jira: JiraSearching?
     private let signInLookup: @Sendable () throws -> String
     private let freeBytes: @Sendable () -> Int64?
@@ -115,11 +117,13 @@ public struct Doctor: Sendable {
         signInLookup: @escaping @Sendable () throws -> String,
         freeBytes: @escaping @Sendable () -> Int64?,
         claudeSearchPaths: [String]? = nil,
-        bundledPluginManifest: URL? = nil
+        bundledPluginManifest: URL? = nil,
+        mcpRunner: ProcessRunning? = nil
     ) {
         self.config = config
         self.home = home
         self.runner = runner
+        self.mcpRunner = mcpRunner ?? runner
         self.jira = jira
         self.signInLookup = signInLookup
         self.freeBytes = freeBytes
@@ -133,14 +137,15 @@ public struct Doctor: Sendable {
     }
 
     public func run() async -> [HealthCheck] {
-        let claudePath = claudeSearchPaths.first {
-            var isDirectory: ObjCBool = false
-            return FileManager.default.fileExists(atPath: $0, isDirectory: &isDirectory)
-                && !isDirectory.boolValue
-                && FileManager.default.isExecutableFile(atPath: $0)
-        }
+        Self.replacingMCP(in: await runWithoutMCP(), with: mcpServers())
+    }
+
+    /// Every check but the MCP servers', which stands as `checking`: `claude mcp list` asks every server in
+    /// turn and can take half a minute, so the rest (the Jira sign-in first) is shown without waiting for it.
+    public func runWithoutMCP() async -> [HealthCheck] {
+        let claudePath = self.claudePath
         guard let config else {
-            return [checkClaude(path: claudePath), checkPlugin(), checkMCP(claudePath: claudePath), checkDiskSpace()]
+            return [checkClaude(path: claudePath), checkPlugin(), Self.mcpChecking, checkDiskSpace()]
         }
         let jiraChecks = await checkJira(config)
         return [
@@ -148,10 +153,33 @@ public struct Doctor: Sendable {
             checkPlugin(),
             jiraChecks.signIn,
             jiraChecks.reachable,
-            checkMCP(claudePath: claudePath),
+            Self.mcpChecking,
             checkRepoPaths(config),
             checkDiskSpace(),
         ]
+    }
+
+    /// The MCP servers' check, the slow one.
+    public func mcpServers() -> HealthCheck {
+        checkMCP(claudePath: claudePath)
+    }
+
+    /// The MCP check while `claude mcp list` runs: not a warning.
+    public static let mcpChecking = HealthCheck(id: .mcp, ok: true, detail: "checking…")
+
+    /// `checks` with their MCP check replaced by `mcp`; unchanged without `mcp`.
+    public static func replacingMCP(in checks: [HealthCheck], with mcp: HealthCheck?) -> [HealthCheck] {
+        guard let mcp else { return checks }
+        return checks.map { $0.id == .mcp ? mcp : $0 }
+    }
+
+    private var claudePath: String? {
+        claudeSearchPaths.first {
+            var isDirectory: ObjCBool = false
+            return FileManager.default.fileExists(atPath: $0, isDirectory: &isDirectory)
+                && !isDirectory.boolValue
+                && FileManager.default.isExecutableFile(atPath: $0)
+        }
     }
 
     // MARK: - Checks
@@ -297,8 +325,17 @@ public struct Doctor: Sendable {
         let folders = [home.appendingPathComponent(".local/bin").path, "/opt/homebrew/bin", "/usr/local/bin"]
             + ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
         let arguments = ["PATH=" + folders.joined(separator: ":"), claudePath, "mcp", "list"]
-        guard let result = try? runner.run("/usr/bin/env", arguments, currentDirectory: nil), result.status == 0 else {
+        // From the home folder: from "/" (an app's folder), Claude Code sees neither the servers set up for
+        // the home folder nor, the folder being untrusted, the state of the npx ones.
+        guard let result = try? mcpRunner.run("/usr/bin/env", arguments, currentDirectory: home) else {
             return HealthCheck(id: .mcp, ok: false, detail: "could not list the MCP servers")
+        }
+        guard result.status == 0 else {
+            let timedOut = result.error.contains("timed out after")
+            return HealthCheck(
+                id: .mcp, ok: false,
+                detail: timedOut ? "claude mcp list took too long to answer" : "could not list the MCP servers"
+            )
         }
         var concerned: [String] = []
         var sawServer = false
