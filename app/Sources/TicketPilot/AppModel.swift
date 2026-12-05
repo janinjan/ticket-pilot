@@ -149,6 +149,8 @@ final class AppModel {
 
     @ObservationIgnored private let paths = StatePaths()
     @ObservationIgnored private let runner = SystemProcessRunner(timeout: 20)
+    /// `claude mcp list` waits on every configured server, some for seconds each: 20 s is often not enough.
+    @ObservationIgnored private let mcpRunner = SystemProcessRunner(timeout: 90)
     @ObservationIgnored private var scriptableAlertsShown: Set<String> = []
     @ObservationIgnored private var scriptableBusyRuns: Set<String> = []
     /// "<key>|<repo>" of the starts still opening their tab: a second Start meanwhile is ignored.
@@ -256,11 +258,10 @@ final class AppModel {
             }
             let doctor = makeDoctor(config: nil, jira: nil, signInLookup: { throw KeychainError.notFound })
             doctorTask = Task { [weak self] in
-                let checks = await Task.detached { await doctor.run() }.value
+                let checks = await Task.detached { await doctor.runWithoutMCP() }.value
                 guard !Task.isCancelled, let self else { return }
-                health = checks
-                checkingSetup = false
-                lastSetupCheck = Date()
+                publishChecks(checks)
+                await checkMCPServers(doctor)
             }
             return
         }
@@ -289,17 +290,32 @@ final class AppModel {
                 jiraFailing = true
             }
             let doctor = makeDoctor(config: config, jira: jira, signInLookup: { try token.get() })
-            let checks = await Task.detached { await doctor.run() }.value
+            let checks = await Task.detached { await doctor.runWithoutMCP() }.value
             guard !Task.isCancelled else { return }
-            health = checks
-            checkingSetup = false
-            lastSetupCheck = Date()
+            publishChecks(checks)
             if let mcp = jira as? MCPJiraClient, checks.contains(where: { $0.id == .jiraSignIn && $0.ok }) {
                 let email = try? await mcp.accountEmail()
                 guard !Task.isCancelled else { return }
                 jiraAccount = email
             }
+            await checkMCPServers(doctor)
         }
+    }
+
+    /// Shows the checks but the MCP servers', which keeps its last result while it runs again (or reads
+    /// "checking…" the first time): a sign-in that just worked removes "Connect Jira" at once.
+    private func publishChecks(_ checks: [HealthCheck]) {
+        let lastMCP = health.first { $0.id == .mcp }
+        health = Doctor.replacingMCP(in: checks, with: lastMCP)
+        checkingSetup = false
+        lastSetupCheck = Date()
+    }
+
+    /// The slow MCP check, then its result in place.
+    private func checkMCPServers(_ doctor: Doctor) async {
+        let mcp = await Task.detached { doctor.mcpServers() }.value
+        guard !Task.isCancelled else { return }
+        health = Doctor.replacingMCP(in: health, with: mcp)
     }
 
     private func makeDoctor(
@@ -312,7 +328,8 @@ final class AppModel {
             jira: jira,
             signInLookup: signInLookup,
             freeBytes: freeBytesOnHomeVolume,
-            bundledPluginManifest: Doctor.bundledPluginManifest(resources: Bundle.main.resourceURL)
+            bundledPluginManifest: Doctor.bundledPluginManifest(resources: Bundle.main.resourceURL),
+            mcpRunner: mcpRunner
         )
     }
 
