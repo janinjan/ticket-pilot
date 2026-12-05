@@ -566,6 +566,11 @@ class StartSkillTests(unittest.TestCase):
         self.assertIn("never guess its content, not even from the description", section)
         self.assertIn("ask the user to paste each unread source", section)
 
+    def test_design_links_are_read_whatever_the_design_tool(self):
+        section = step_sections(skill())[1]
+        self.assertIn("every design link (Figma, Miro or another design tool) with the tool that opens it", section)
+        self.assertNotIn("every Figma link", section)
+
     def test_report_has_a_coverage_list(self):
         text = skill()
         self.assertIn("Coverage", step_sections(text)[10])
