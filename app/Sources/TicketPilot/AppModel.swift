@@ -1003,13 +1003,26 @@ final class AppModel {
         guard Alerts.confirmRelease(run, plan: plan) else { return }
         let freed = Releasable.worktreeExists(run) ? RunLine.sizeLabel(bytes: diskUsage[runID]) : nil
         let done = (title: "\(run.key) · \(run.repo) removed", body: freed.map { "\($0) freed" })
-        perform(plan, releaser: releaser, forceBranches: false, done: done)
+        perform(plan, releaser: releaser, forceBranches: false, tabs: sessionTabs(of: run), done: done)
+    }
+
+    /// Orca's tabs of the run's session, to close once the run is removed: its session ended, a tab would
+    /// only hold a shell. Listed now, while they are still titled after the key; nothing with another
+    /// terminal, when Orca is not running (never launched for this) or cannot be read.
+    private func sessionTabs(of run: Run) -> (orca: OrcaController, ids: [String])? {
+        guard config != nil, terminalChoice.isOrca, let cli = OrcaController.cliPath() else { return nil }
+        let orca = OrcaController(runner: scriptableRunner, cli: cli)
+        let folders = terminalChoice.sessionFolders(SessionLocator.candidateFolders(for: run))
+        guard let terminals = try? orca.runningTerminals() else { return nil }
+        let ids = SessionLocator.sessionTabs(terminals, key: run.key, folders: folders)
+        return ids.isEmpty ? nil : (orca, ids)
     }
 
     /// Releases off the main actor, the card reading "Removing…" meanwhile, then notifies `done`: the panel
     /// is closed by then. A branch kept for its unmerged commits can be deleted anyway, once the user chose to.
     private func perform(
-        _ plan: ReleasePlan, releaser: Releaser, forceBranches: Bool, done: (title: String, body: String?)
+        _ plan: ReleasePlan, releaser: Releaser, forceBranches: Bool, tabs: (orca: OrcaController, ids: [String])?,
+        done: (title: String, body: String?)
     ) {
         let runID = plan.runID
         releasing.insert(runID)
@@ -1017,6 +1030,9 @@ final class AppModel {
             let failure = await Task.detached { () -> ReleaseError? in
                 do throws(ReleaseError) {
                     try releaser.release(plan, forceBranches: forceBranches)
+                    for id in tabs?.ids ?? [] {
+                        try? tabs?.orca.closeTab(terminalID: id)
+                    }
                     return nil
                 } catch {
                     return error
@@ -1035,7 +1051,7 @@ final class AppModel {
                 return
             }
             if Alerts.confirm(failure.alertText, button: "Delete Anyway", destructive: true) {
-                perform(plan, releaser: releaser, forceBranches: true, done: done)
+                perform(plan, releaser: releaser, forceBranches: true, tabs: tabs, done: done)
             }
         }
     }

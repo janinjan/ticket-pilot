@@ -63,6 +63,16 @@ public enum SessionLocator {
         return nil
     }
 
+    /// The tabs of a run's session, to close with the run: titled with its `key`, in one of its `folders`
+    /// (the same ticket run from another repo keeps its tab). Looked for before the session ends: then the
+    /// tab is titled after the shell's folder.
+    public static func sessionTabs(_ terminals: [TerminalSurface], key: String, folders: [String]) -> [String] {
+        let folders = folders.map(standardized)
+        return terminals
+            .filter { names($0.name, key: key) && folders.contains(standardized($0.workingDirectory)) }
+            .map(\.id)
+    }
+
     /// `key` as a whole token, case-sensitive: "ABC-1" is not in "ABC-12" nor in "XABC-1".
     static func names(_ title: String, key: String) -> Bool {
         let escaped = NSRegularExpression.escapedPattern(for: key)

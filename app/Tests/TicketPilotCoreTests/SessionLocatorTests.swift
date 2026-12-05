@@ -46,6 +46,18 @@ import Testing
         #expect(SessionLocator.candidateFolders(for: Self.run(cwd: nil, worktree: nil, repoPath: "/r")) == ["/r"])
     }
 
+    @Test func sessionTabsAreTheKeysTabsInTheRunsFolders() {
+        let terminals = [
+            Self.surface("a", "ABC-1 · claude", "/r"),
+            Self.surface("b", "ABC-1 ticket pilot", "/w"),
+            Self.surface("c", "ABC-1 · claude", "/other"),
+            Self.surface("d", "ABC-12 · claude", "/r"),
+            Self.surface("e", "~/r", "/r"),
+        ]
+        // c runs the same ticket from another repo; d is another ticket; e is a plain shell.
+        #expect(SessionLocator.sessionTabs(terminals, key: "ABC-1", folders: ["/w", "/r"]) == ["a", "b"])
+    }
+
     @Test func earliestFolderWins() {
         let terminals = [Self.surface("a", "zsh", "/r"), Self.surface("b", "zsh", "/w")]
         #expect(SessionLocator.pickTerminal(terminals, folders: ["/w", "/r"]) == "b")
