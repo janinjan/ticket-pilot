@@ -4,7 +4,7 @@ For maintainers: how the app is signed, notarized and published. Users install i
 
 ## Build and sign
 
-`./build-app.sh <path/to/TicketPilot.app>` builds the app (what `install.sh` runs). With `TICKET_PILOT_SIGN_IDENTITY` set to a code signing identity (its name or its SHA-1, see `security find-identity -v -p codesigning`), it signs with that identity, the hardened runtime, a secure timestamp and `app/Resources/TicketPilot.entitlements`. The only entitlement is Apple Events: the app drives Ghostty with `osascript`, and macOS asks the user once, with the sentence of `NSAppleEventsUsageDescription` in `app/Resources/Info.plist`. Without the variable, the app is signed ad hoc.
+`./build-app.sh <path/to/TicketPilot.app>` builds the app (what `install.sh` runs). With `TICKET_PILOT_SIGN_IDENTITY` set to a code signing identity (its name or its SHA-1, see `security find-identity -v -p codesigning`), it signs with that identity, the hardened runtime, a secure timestamp and `app/Resources/TicketPilot.entitlements`. The only entitlement is Apple Events: the app drives Ghostty, iTerm and Terminal with `osascript`, and macOS asks the user once, with the sentence of `NSAppleEventsUsageDescription` in `app/Resources/Info.plist`. Without the variable, the app is signed ad hoc.
 
 To share a build, sign it with a "Developer ID Application" identity:
 

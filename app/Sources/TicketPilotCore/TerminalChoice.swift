@@ -8,7 +8,8 @@ public struct TerminalChoice: Equatable, Sendable {
     /// Terminals the app can pick without being told, by the name of their `.app` bundle.
     public static let knownTerminals = ["Ghostty", "Orca", "iTerm", "Warp", "WezTerm", "kitty"]
 
-    /// Ghostty and Orca are scriptable: sessions are opened in, and found by, their tabs.
+    /// Ghostty, Orca, iTerm, Terminal, WezTerm and kitty are scriptable: sessions are opened in, and found
+    /// by, their tabs. Warp is not.
     public init(appName: String) {
         self.appName = appName
     }
@@ -19,6 +20,22 @@ public struct TerminalChoice: Equatable, Sendable {
 
     public var isOrca: Bool {
         appName.caseInsensitiveCompare("Orca") == .orderedSame
+    }
+
+    public var isITerm: Bool {
+        Self.known(appName) == "iTerm"
+    }
+
+    public var isTerminalApp: Bool {
+        appName.caseInsensitiveCompare("Terminal") == .orderedSame
+    }
+
+    public var isWezTerm: Bool {
+        appName.caseInsensitiveCompare("WezTerm") == .orderedSame
+    }
+
+    public var isKitty: Bool {
+        appName.caseInsensitiveCompare("kitty") == .orderedSame
     }
 
     /// The folders a session's tab is searched in. Orca reports for every tab of a repo the repo's main
@@ -35,7 +52,13 @@ public struct TerminalChoice: Equatable, Sendable {
 
     /// A terminal driven through `ScriptableTerminal` rather than the `.command` launcher.
     public var isScriptable: Bool {
-        isGhostty || isOrca
+        isGhostty || isOrca || isITerm || isTerminalApp || isWezTerm || isKitty
+    }
+
+    /// When it cannot be driven, the terminal still runs a `.command` script: sessions open in a new tab
+    /// instead of being found. Orca cannot run one.
+    public var fallsBackToLauncher: Bool {
+        !isOrca
     }
 
     /// In order: the configured `terminal_app`; the known terminal hosting a running Claude Code; the

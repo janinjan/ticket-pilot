@@ -792,10 +792,27 @@ final class AppModel {
         }
     }
 
-    /// The controller of the chosen scriptable terminal; nil (after an alert) when Orca's CLI is missing.
+    /// The controller of the chosen scriptable terminal. Nil when it cannot be driven: Orca's CLI missing
+    /// (after an alert), WezTerm's CLI missing, kitty without remote control; all but Orca then go through the
+    /// `.command` launcher.
     private func scriptableController() -> (any ScriptableTerminal)? {
         if terminalChoice.isGhostty {
             return GhosttyController(runner: scriptableRunner)
+        }
+        if terminalChoice.isITerm {
+            return ITermController(runner: scriptableRunner)
+        }
+        if terminalChoice.isTerminalApp {
+            return TerminalAppController(runner: scriptableRunner)
+        }
+        if terminalChoice.isWezTerm {
+            return WezTermController.cliPath().map { WezTermController(runner: scriptableRunner, cli: $0) }
+        }
+        if terminalChoice.isKitty {
+            guard let kitten = KittyController.kittenPath(),
+                  let socket = KittyController.socket(runner: SystemProcessRunner(timeout: 5))
+            else { return nil }
+            return KittyController(runner: scriptableRunner, kitten: kitten, socket: socket)
         }
         guard let cli = OrcaController.cliPath() else {
             reportScriptableFailure(OrcaError.notInstalled)
@@ -817,16 +834,20 @@ final class AppModel {
     }
 
     /// Opens a new tab of the scriptable terminal in the repo running the start command, so the tab's
-    /// folder is the repo's. When scripting fails, Ghostty falls back to the `.command` launcher; Orca,
-    /// which cannot run one, only reports it.
+    /// folder is the repo's. When scripting fails, the terminal falls back to the `.command` launcher;
+    /// Orca, which cannot run one, only reports it.
     private func startInScriptable(_ command: String, directory: String, key: String) {
         let starting = "\(key)|\(directory)"
         guard !scriptableStarting.contains(starting) else { return }
+        let fallsBack = terminalChoice.fallsBackToLauncher
         guard let controller = scriptableController() else {
-            startingTickets.clear(key)
+            if fallsBack {
+                terminal()?.open(command)
+            } else {
+                startingTickets.clear(key)
+            }
             return
         }
-        let fallsBack = terminalChoice.isGhostty
         scriptableStarting.insert(starting)
         Task { [weak self] in
             let failure = await Task.detached { () -> (any ScriptableTerminalError)? in
@@ -872,7 +893,7 @@ final class AppModel {
     // MARK: - Run actions
 
     /// Follows `SessionAction.forOpening`: reopen an ended session, start a missing one, or bring the
-    /// terminal to the front for a live one. With Ghostty, which is scriptable, the session's own tab is
+    /// terminal to the front for a live one. With a scriptable terminal, the session's own tab is
     /// focused instead, and a session with no tab is resumed in a new one.
     /// The card's session button: for a finished run with a saved report ("Read the report"), the report.
     func openSession(runID: String) {
@@ -917,8 +938,8 @@ final class AppModel {
     /// believed ended only reuses a tab titled like Claude Code, never a plain shell; a session with no tab
     /// is resumed in a new one, even when recorded running. `findTab` is false for the explicit "Resume"
     /// and for a run without session, which always open a new tab. A failure is reported once per kind;
-    /// then, with Ghostty, a live session just brings Ghostty to the front and anything else goes through
-    /// the `.command` launcher. Orca opens its tab in the repo's main checkout, the folder Orca knows (the
+    /// then, except with Orca, a live session only brings the terminal to the front and anything else goes
+    /// through the `.command` launcher. Orca opens its tab in the repo's main checkout, the folder Orca knows (the
     /// command changes to the session's folder itself), and has no fallback.
     private func openInScriptable(_ run: Run, action: SessionAction, findTab: Bool = true) {
         guard !scriptableBusyRuns.contains(run.id) else { return }
@@ -929,17 +950,25 @@ final class AppModel {
             Alerts.show(AlertText(title: "\(run.key) cannot resume", message: "\(error)"))
             return
         }
-        guard let controller = scriptableController() else { return }
+        let fallsBack = terminalChoice.fallsBackToLauncher
+        let live = action == .bringToFront
+        guard let controller = scriptableController() else {
+            guard fallsBack else { return }
+            if live {
+                terminal()?.activate()
+            } else {
+                resumeWithLauncher(runID: run.id)
+            }
+            return
+        }
         let folders = terminalChoice.sessionFolders(SessionLocator.candidateFolders(for: run))
         let directory = terminalChoice.isOrca ? run.repoPath : SessionCommand.resumeDirectory(for: run)
-        let fallsBack = terminalChoice.isGhostty
         // With Orca, the tab named after the key is the session even before the run recorded it (a run
         // without session yet, or an explicit Resume): look for it first, so a live session is never doubled.
         let keyNamesTheSession = terminalChoice.keyNamesTheSession
         let searchesTab = keyNamesTheSession || (findTab && action != .start)
         let runID = run.id
         let key = run.key
-        let live = action == .bringToFront
         scriptableBusyRuns.insert(run.id)
         Task { [weak self] in
             let failure = await Task.detached { () -> (any ScriptableTerminalError)? in

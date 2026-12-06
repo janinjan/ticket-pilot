@@ -146,12 +146,16 @@ import Testing
         #expect(TerminalChoice.options(installed: ["Orca"], configured: nil) == ["Orca", "Terminal"])
     }
 
-    @Test func test_orcaAndGhosttyAreScriptable() {
+    @Test func test_everyKnownTerminalButWarpIsScriptable() {
         #expect(TerminalChoice(appName: "orca").isOrca)
         #expect(!TerminalChoice(appName: "Ghostty").isOrca)
-        #expect(TerminalChoice(appName: "Orca").isScriptable)
-        #expect(TerminalChoice(appName: "Ghostty").isScriptable)
-        #expect(!TerminalChoice(appName: "iTerm").isScriptable)
+        for name in ["Ghostty", "Orca", "iTerm", "iTerm2", "Terminal", "WezTerm", "kitty"] {
+            #expect(TerminalChoice(appName: name).isScriptable, "\(name)")
+        }
+        #expect(!TerminalChoice(appName: "Warp").isScriptable)
+        #expect(!TerminalChoice(appName: "MyTerminal").isScriptable)
+        #expect(TerminalChoice(appName: "kitty").fallsBackToLauncher)
+        #expect(!TerminalChoice(appName: "Orca").fallsBackToLauncher)
     }
 
     @Test func test_claudeHostedInOrcaIsDetected() {
