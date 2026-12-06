@@ -586,6 +586,12 @@ class StartSkillTests(unittest.TestCase):
         self.assertIn("git rebase --exec", splitting)
         self.assertNotIn('eval "$(', splitting)
 
+    def test_command_output_goes_to_a_log_before_it_is_read(self):
+        text = skill()
+        self.assertIn('> "${TMPDIR:-/tmp}/tp-<id>.log" 2>&1', text)
+        self.assertIn("never cut it on the way", text)
+        self.assertIn("running the command again only to see its error is never needed", text)
+
     def test_language_is_recorded_and_checked_before_every_message(self):
         text = skill()
         self.assertRegex(text, r'tp"? run-set <id> --language <code>')
