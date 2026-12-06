@@ -39,8 +39,11 @@ enum Alerts {
     static func present(_ alert: NSAlert) -> NSApplication.ModalResponse {
         let before = Set(NSApp.windows.map(\.windowNumber))
         NSApp.activate()
-        // Runs once the alert is on screen, inside its modal loop.
-        DispatchQueue.main.async { tintGlass(ofWindowsNotIn: before) }
+        // Runs once the alert is on screen, inside its modal loop: not on the main queue, which an alert
+        // shown from a main-actor task keeps busy until the alert closes.
+        RunLoop.main.perform(inModes: [.modalPanel]) {
+            MainActor.assumeIsolated { tintGlass(ofWindowsNotIn: before) }
+        }
         return alert.runModal()
     }
 
